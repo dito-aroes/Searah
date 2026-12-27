@@ -50,6 +50,8 @@ header{display:flex;align-items:center;gap:6px;margin-bottom:14px}header h1{flex
 .head .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .head small{display:block;font-weight:400;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
 a{color:var(--brand)}
+.leg{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px}
+#d-alert .pri{width:100%}
 .tools{padding:0 0 14px 36px}.tools button{padding:7px 12px;font-size:14px}
 .empty{text-align:center;padding:36px 8px}.empty b{display:block;font-size:17px;margin-bottom:4px}
 .addrow{width:100%;background:none;border:1.5px dashed var(--line);border-radius:16px;padding:14px;color:var(--mut)}
@@ -116,6 +118,8 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 </section>
 </main>
 
+<dialog id="d-alert"></dialog>
+
 <dialog id="d-add">
   <div class="sheethead"><b data-t="addTitle">Tambah tempat</b><button class="ghost" type="button" data-close data-t="close">Selesai</button></div>
   <div class="row"><input id="name" class="grow" list="known" data-p="namePh"><button id="add" class="pri" type="button" data-t="add">Tambah</button></div>
@@ -161,5 +165,6 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 <script src="hours.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<script src="notify.js"></script>
 </body>
 </html>

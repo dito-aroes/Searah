@@ -324,7 +324,8 @@ function liveCard() {
     box.replaceChildren(el('div', { className: 'mut', textContent: t('finishAt') }),
       el('div', { className: 'big', textContent: hm(S.steps.at(-1).end) }),
       limitWarning(-1) ?? '',
-      btn(t('begin'), () => { Engine.schedule(S.steps, 0, Date.now()); S.index = 0; S.running = true; save(); render(); scrollTo(0, 0); }, { className: 'pri' }));
+      typeof calendarBox === 'function' ? calendarBox() : '',
+      btn(t('begin'), () => { if (typeof askNotify === 'function') askNotify(); Engine.schedule(S.steps, 0, Date.now()); S.index = 0; S.running = true; save(); render(); scrollTo(0, 0); }, { className: 'pri' }));
     return;
   }
   const s = S.steps[S.index], next = S.steps[S.index + 1];
@@ -355,6 +356,7 @@ function liveCard() {
 }
 
 function tick() {
+  if (typeof remind === 'function') remind();
   if (!S.running || !$('left')) return;
   const s = S.steps[S.index], left = s.end - Date.now();
   const sec = Math.max(0, Math.round(left / 1000));
