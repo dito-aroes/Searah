@@ -248,11 +248,12 @@ function renderList() {
     const minutes = d => { p.min = Math.max(0, p.min + d); changed(); };
     return el('div', { className: 'place' },
       el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
-        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, (p.last ? '📌 ' : '') + tx(p.name), el('small', { textContent: whereIs(p) }), el('small', { textContent: '🕘 ' + hoursText(p) })),
+        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, (p.last ? '📌 ' : '') + tx(p.name), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '🕘 ' + hoursText(p) })),
         el('span', { className: 'mut', textContent: `${p.min} m` })),
       open ? el('div', { className: 'tools' },
         el('p', { style: 'margin:0 0 10px' }, el('span', { className: 'mut', textContent: whereIs(p) + ' · ' }), mapLink(p)),
         HOURS[p.name]?.tip ? el('p', { className: 'mut', textContent: tx(HOURS[p.name].tip), style: 'margin:0 0 10px' }) : null,
+        el('div', { className: 'wrap', style: 'margin:0 0 10px' }, ...['in', 'mix', 'out'].map(k => btn(t(k), () => { p.io = k; save(); render(); }, { className: 'swap' + (ioOf(p) === k ? ' sel' : '') }))),
         el('div', { className: 'two', style: 'margin:0 0 10px' }, ...['open', 'close'].map(k => el('label', { className: 'mut' }, t(k === 'open' ? 'opens' : 'closes'),
           el('input', { type: 'time', value: hoursOf(p)?.[k] || '', onchange: e => { if (e.target.value) p[k] = e.target.value; else delete p[k]; changed(); } })))),
         p.note ? el('p', { className: 'mut', textContent: tx(p.note), style: 'margin:0 0 10px' }) : null,
@@ -383,6 +384,7 @@ function render() {
   $('t-plan').className = S.tab === 'plan' ? 'on' : '';
   $('t-go').className = S.tab === 'go' ? 'on' : '';
   renderSettings(); renderList(); renderSuggestions(); liveCard();
+  if (typeof weatherBar === 'function') weatherBar();
   if (typeof showIncoming === 'function' && !$('incoming').hidden) showIncoming();
   $('steps').replaceChildren(...S.steps.map((s, i) => el('div', { className: ['step', s.kind, S.running && i < S.index ? 'done' : '', S.running && i === S.index ? 'now' : ''].join(' ') },
     el('time', { textContent: hm(s.start) }), el('span', { className: 'dot', style: 'background:' + s.color }),
@@ -468,7 +470,7 @@ $('ask').onclick = async () => {
 
 // Share: itinerary dikodekan ke teks (base64url), tanpa server. Penerima menghitung rute yang sama.
 function encode() {
-  const json = JSON.stringify({ v: 2, s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close]) });
+  const json = JSON.stringify({ v: 2, s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close, p.io]) });
   const bin = String.fromCharCode(...new TextEncoder().encode(json));
   return 'i-' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -478,7 +480,8 @@ function decode(text) {
     const m = String(text).match(/i-([A-Za-z0-9_-]{20,20000})/);
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note, addr, open, close]) => ({
+    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note, addr, open, close, io]) => ({
+      ...(['in', 'out', 'mix'].includes(io) && { io }),
       ...(/^\d\d:\d\d$/.test(open) && { open }), ...(/^\d\d:\d\d$/.test(close) && { close }),
       addr: String(addr || '').slice(0, 160),
       name: String(name).slice(0, 120), lat: Number(lat), lon: Number(lon),

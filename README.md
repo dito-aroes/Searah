@@ -31,6 +31,7 @@ Buat `City` baru (`Core/Sources/SGCore/City.swift`): jalur, stasiun, saran, data
 `tools/test.sh` (perlu Swift): tes logika rute, jadwal, dan preferensi. Tampilan SwiftUI hanya bisa diuji di Xcode.
 
 ## Sumber data
+- Cuaca: Open-Meteo (lokasi dibulatkan ±1 km dikirim ke layanan itu).
 - Jam buka dan waktu terbaik: `web/hours.js` (dicek lewat web 27 Des 2026; yang bertanda `est` perkiraan).
 - Pencarian tempat di versi web: Nominatim (© OpenStreetMap contributors). Teks yang dicari dikirim ke layanan itu.
 - Pintu keluar dan kode stasiun: LTA DataMall / data.gov.sg (Singapore Open Data Licence), lewat paket `@olano/mcp-rail-sg`.
