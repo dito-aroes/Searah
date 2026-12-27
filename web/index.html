@@ -65,10 +65,11 @@ a{color:var(--brand)}
 #top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px}
 #top header{margin-bottom:10px}
 .past{width:100%;margin:0 0 12px}
+#d-mode .daytimes{margin:10px 0;grid-template-columns:1fr 1fr}.daytimes label{flex:1;min-width:0}.daytimes small{display:block;color:var(--mut)}.daytimes input{width:100%;box-sizing:border-box}
 .latecard{border:1px solid #f2bd3d}.latecard>b{color:#f2bd3d}.latecard p{margin:6px 0 0}
 .stayrow{display:flex;gap:8px;align-items:flex-end;margin:6px 0 10px}.stayrow label{flex:1;min-width:0}.stayrow small{display:block;color:var(--mut)}.stayrow input{width:100%;box-sizing:border-box;font-size:16px;background:var(--soft);border:0;border-radius:12px;padding:11px 13px;color:inherit;margin-top:4px}.stayrow button{flex:none;min-height:44px}
 #added{margin-bottom:12px}#added h3{font-size:14px;color:var(--mut);margin:4px 0}#added .line{display:flex;align-items:center;justify-content:space-between;gap:10px}#added .line span{min-width:0;overflow-wrap:anywhere}#added .line button{flex:none;margin:0}
-#d-mode label.own{display:block;margin-top:8px}label.own small{color:var(--mut)}#d-mode .own textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;background:var(--soft);border:0;border-radius:12px;padding:11px 13px;color:inherit;margin-top:4px}
+#d-mode .own{margin-top:14px}.own>small{color:var(--mut)}.own>p{margin:4px 0}.own>p:empty{display:none}#d-mode .own .search{margin:4px 0 0}#d-mode .own .mode{width:100%}#d-mode .own textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;background:var(--soft);border:0;border-radius:12px;padding:11px 13px;color:inherit;margin-top:4px}
 #planTrip{display:block;width:100%;margin:14px 0 0;min-height:46px}
 .confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 .donemark{display:flex;justify-content:center;margin:18px 0 6px;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
@@ -88,8 +89,6 @@ a{color:var(--brand)}
 dialog.typing{position:fixed;top:var(--vt,0px);bottom:auto;margin:0 auto;height:var(--vh,100dvh);max-height:var(--vh,100dvh);border-radius:0;padding-top:calc(10px + env(safe-area-inset-top))}
 #d-mode.typing .cats,#d-mode.typing:has(input[type=search]:not(:placeholder-shown)) :is(.quick,.quickTitle){display:none}
 dialog :is(input,textarea){scroll-margin-top:12px}
-/* Ruang kosong di bawah supaya kolom paling bawah pun bisa digeser ke atas keyboard. */
-dialog.typing::after{content:'';display:block;height:45vh}
 .incomingActions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 #live button:disabled{opacity:.35}
 .payrow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.payrow small{display:block;color:var(--mut);margin-top:2px}
@@ -144,6 +143,10 @@ dialog::backdrop{touch-action:none}
 #days{display:flex;gap:6px;overflow-x:auto;margin:10px 0 2px}
 #days button{white-space:nowrap;padding:8px 12px;font-size:14px;flex:none}
 #days button.on{background:var(--brand);color:#fff}
+#days button.sos{flex:1;justify-content:center}
+#daytabs{display:flex;gap:6px;overflow-x:auto;margin:10px 0 2px;scrollbar-width:none}#daytabs[hidden]{display:none}
+#daytabs button{flex:1 0 76px;padding:8px 6px;font-size:14px;line-height:1.25}#daytabs small{display:block;font-weight:400;font-size:12px;opacity:.75}
+#daytabs button.on{background:var(--brand);color:#fff}
 #days button.city{display:flex;align-items:center}
 #meals{padding:14px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
 #meals[hidden]{display:none}
@@ -249,6 +252,7 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 <button id="update" type="button" class="pri" hidden></button>
 <div id="days"></div>
 <div id="weather"></div>
+<div id="daytabs" hidden></div>
 
 <section id="plan">
   <div class="card" id="incoming" hidden role="status" style="padding:16px;margin-top:14px"></div>
@@ -315,28 +319,28 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=43"></script>
-<script src="hours.js?v=43"></script>
-<script src="engine.js?v=43"></script>
-<script src="app.js?v=43"></script>
-<script src="modes.js?v=43"></script>
-<script src="notify.js?v=43"></script>
-<script src="gps.js?v=43"></script>
-<script src="weather.js?v=43"></script>
-<script src="here.js?v=43"></script>
-<script src="order.js?v=43"></script>
-<script src="export.js?v=43"></script>
-<script src="places.js?v=43"></script>
-<script src="live.js?v=43"></script>
-<script src="station.js?v=43"></script>
-<script src="trip.js?v=43"></script>
-<script src="profile.js?v=43"></script>
-<script src="journey.js?v=43"></script>
-<script src="more.js?v=43"></script>
-<script src="ride.js?v=43"></script>
-<script src="finish.js?v=43"></script>
-<script src="late.js?v=43"></script>
-<script src="update.js?v=43"></script>
+<script src="data.js?v=45"></script>
+<script src="hours.js?v=45"></script>
+<script src="engine.js?v=45"></script>
+<script src="app.js?v=45"></script>
+<script src="modes.js?v=45"></script>
+<script src="notify.js?v=45"></script>
+<script src="gps.js?v=45"></script>
+<script src="weather.js?v=45"></script>
+<script src="here.js?v=45"></script>
+<script src="order.js?v=45"></script>
+<script src="export.js?v=45"></script>
+<script src="places.js?v=45"></script>
+<script src="live.js?v=45"></script>
+<script src="station.js?v=45"></script>
+<script src="trip.js?v=45"></script>
+<script src="profile.js?v=45"></script>
+<script src="journey.js?v=45"></script>
+<script src="more.js?v=45"></script>
+<script src="ride.js?v=45"></script>
+<script src="finish.js?v=45"></script>
+<script src="late.js?v=45"></script>
+<script src="update.js?v=45"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>
