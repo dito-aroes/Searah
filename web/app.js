@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const KEY = 'jalansg-v1', MIN = 60000;
-let S = { lang: 'id', via: {}, places: [], start: '09:00', prefs: { mrt: 'prefer', bus: 'ok', walk: 'ok', taxi: 'ok' }, hotel: null, fromHotel: true, toHotel: true, max: '', limit: 0, steps: [], index: 0, running: false, tab: 'plan' };
+let S = { lang: 'id', gps: false, via: {}, places: [], start: '09:00', prefs: { mrt: 'prefer', bus: 'ok', walk: 'ok', taxi: 'ok' }, hotel: null, fromHotel: true, toHotel: true, max: '', limit: 0, steps: [], index: 0, running: false, tab: 'plan' };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 // [Indonesia, English]
@@ -345,10 +345,11 @@ function liveCard() {
     el('div', { className: 'bar' }, el('i', { id: 'fill', style: 'background:' + s.color })),
     el('div', { className: 'row' }, el('b', { id: 'left', className: 'grow' }),
       el('span', { textContent: late > 1 ? `${t('late')} ${late} m` : t('ontime'), style: 'color:' + (late > 1 ? '#ffae57' : '#6fd08c') })),
-    btn(t('advance'), () => {
+    btn(typeof advanceLabel === 'function' ? advanceLabel() : t('advance'), () => {
       if (!next) { S.running = false; } else { Engine.schedule(S.steps, S.index + 1, Date.now()); S.index++; }
       save(); render();
     }, { className: 'pri' }),
+    typeof gpsBox === 'function' ? gpsBox() : null,
     el('div', { className: 'wrap' },
       btn('+10 m', () => { s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
       btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
@@ -362,6 +363,7 @@ function liveCard() {
 }
 
 function tick() {
+  if (typeof gpsSync === 'function') gpsSync();
   if (typeof remind === 'function') remind();
   if (!S.running || !$('left')) return;
   const s = S.steps[S.index], left = s.end - Date.now();
