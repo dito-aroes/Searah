@@ -9,7 +9,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
 let arranging = false, showPast = false;
 const TEXT = {
-  stay: ['Durasi', 'Duration'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
+  stay: ['Durasi', 'Duration'], shareAll: ['Semua', 'Everything'], shareRest: ['Dari sekarang', 'From now on'], shareNone: ['Tidak ada tempat tersisa untuk dibagikan.', 'There are no places left to share.'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
   browse: ['Populer · Indoor · Outdoor', 'Popular · Indoor · Outdoor'],
   bestAt: ['terbaik', 'best'], atEnd: ['di akhir', 'last'], imHere: ['Saya di sini', "I'm here"],
   pdf: ['Export PDF (tabel)', 'Export PDF (table)'], colTime: ['Jam', 'Time'], colPlace: ['Tempat', 'Place'], colWay: ['Cara ke sana', 'How to get there'], colDur: ['Lama', 'Stay'],
@@ -465,7 +465,8 @@ function liveCard() {
       typeof hereButton === 'function' ? hereButton() : null,
       typeof gpsBox === 'function' ? gpsBox() : null,
       // Saat berkunjung bisa dikurangi atau ditambah; di perjalanan hanya ditambah.
-      s.kind === 'visit' ? btn(`−${mins(10)}`, () => setDuration(S.index, s.minutes - 10)) : null,
+      // Sisa waktu 10 menit atau kurang: tidak bisa dipotong lagi, pakai tombol berangkat.
+      s.kind === 'visit' ? btn(`−${mins(10)}`, () => setDuration(S.index, s.minutes - 10), { id: 'less', disabled: s.end - Date.now() <= 10 * MIN }) : null,
       btn(`+${mins(10)}`, () => { if (s.kind === 'visit') return setDuration(S.index, s.minutes + 10); s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
       btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
       late > 1 ? btn(t('catchUp'), () => { Engine.catchUp(S.steps, S.index, S.steps.at(-1).planned); save(); render(); }) : null,
@@ -488,6 +489,7 @@ function tick() {
   if (!S.running || !$('left')) return;
   const s = S.steps[S.index], left = s.end - Date.now();
   const sec = Math.max(0, Math.round(left / 1000));
+  if ($('less')) $('less').disabled = left <= 10 * MIN;
   // Lewat waktu: hitung maju supaya kelihatan sudah kelebihan berapa lama.
   const over = Math.max(0, Math.floor(-left / 1000)), span = left > 0 ? sec : over;
   const clock = [Math.floor(span / 3600), Math.floor(span / 60) % 60, span % 60].filter((n, i) => i || n).map((n, i) => i ? String(n).padStart(2, '0') : n).join(':');
@@ -564,7 +566,7 @@ $('add').onclick = async () => { const v = $('name').value.trim(); if (v && !(aw
 $('name').onkeydown = e => { if (e.key === 'Enter') $('add').click(); };
 $('addPaste').onclick = async () => { $('paste').value = (await addLines($('paste').value.split('\n'))).join('\n'); };
 $('openAdd').onclick = () => $('d-add').showModal();
-$('openShare').onclick = () => $('d-share').showModal();
+$('openShare').onclick = () => { drawShareScope(); $('code').hidden = true; $('d-share').showModal(); };
 for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.target === d || 'close' in e.target.dataset) d.close(); };
 $('opt').onclick = () => {
   delete S.backup;
@@ -600,10 +602,30 @@ $('ask').onclick = async () => {
   $('ask').disabled = false;
 };
 
+// Bagikan semua, atau hanya yang tersisa mulai sekarang.
+let shareRest = false;
+function restStart() {
+  if (S.running) return S.index;
+  const i = S.steps.findIndex(s => s.start + s.minutes * MIN > Date.now());
+  return i < 0 ? S.steps.length : i;
+}
+function sharedPlaces(rest) {
+  if (!rest || !S.steps.length) return S.places;
+  const left = new Set(S.steps.slice(restStart()).filter(s => s.kind === 'visit').map(s => String(s.title)));
+  return S.places.filter(p => left.has(String(p.name)));
+}
+function drawShareScope() {
+  $('scope').hidden = !S.steps.length;
+  if (!S.steps.length) shareRest = false;
+  $('scope').replaceChildren(...[[false, 'shareAll'], [true, 'shareRest']].map(([v, k]) => btn(t(k), () => { shareRest = v; $('code').hidden = true; $('shareMsg').textContent = ''; drawShareScope(); }, { className: shareRest === v ? 'on' : '' })));
+}
+
 // Share: itinerary dikodekan ke teks (base64url), tanpa server. Penerima menghitung rute yang sama.
-function encode() {
+function encode(rest = false) {
   const c = S.city;
-  const json = JSON.stringify({ v: 2, c: c && [c.name, c.lat, c.lon, c.cc, c.tz], s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close, p.io, p.fix || '']) });
+  // Sisa perjalanan dimulai dari jam sekarang dan tidak lagi berangkat dari hotel.
+  const from = rest && S.steps.length ? hm(S.running ? Date.now() : Math.max(Date.now(), S.steps[restStart()]?.start || 0)) : S.start;
+  const json = JSON.stringify({ v: 2, c: c && [c.name, c.lat, c.lon, c.cc, c.tz], s: from, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: rest && restStart() > 0 ? false : S.fromHotel, b: S.toHotel, p: sharedPlaces(rest).map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close, p.io, p.fix || '']) });
   const bin = String.fromCharCode(...new TextEncoder().encode(json));
   return 'i-' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -649,8 +671,8 @@ function receive(text) {
   return !!pending;
 }
 $('share').onclick = async () => {
-  if (!S.places.length) { $('shareMsg').textContent = t('nothing'); return; }
-  const code = encode();
+  if (!sharedPlaces(shareRest).length) { $('shareMsg').textContent = t(S.places.length ? 'shareNone' : 'nothing'); return; }
+  const code = encode(shareRest);
   // Di hosting sendiri bisa berupa link; di claude.ai halaman ini privat, jadi kirim kodenya.
   const hosted = location.protocol.startsWith('http') && !window.claude;
   const text = hosted ? `${location.origin}${location.pathname}#${code}` : code;

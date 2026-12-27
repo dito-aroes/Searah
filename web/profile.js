@@ -94,9 +94,9 @@ function showInfo() {
   sheetBox(`${t('info')}: ${regionName(CC())}`, back(),
     el('div', { className: 'line' }, el('span', { textContent: t('sos') }), ...(i?.[3] || '112').split(' / ').map(n => el('a', { className: 'call', href: `tel:${n}`, textContent: n }))),
     ...(i ? ['money', 'plug', 'volt'].map((k, n) => el('div', { className: 'line' }, el('span', { textContent: t(k) }), el('b', { textContent: i[n] }))) : []),
-    btn(t('ride'), () => showRide(), { className: 'pri wide' }),
     embassySection(),
     ...transitHours(CC()),
+    btn(t('ride'), () => showRide(), { className: 'pri wide' }),
     el('p', { className: 'mut', textContent: t('entry') }));
 }
 

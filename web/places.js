@@ -5,6 +5,7 @@ Object.assign(TEXT, {
   where: ['Taruh di mana?', 'Where should it go?'], posBest: ['Posisi terbaik (otomatis)', 'Best position (automatic)'], posNext: ['Berikutnya', 'Next'],
   posAfter: ['Setelah', 'After'], posLast: ['Paling akhir', 'At the end'], allAdded: ['Semua tempat di kategori ini sudah ada di daftarmu.', 'Everything in this category is already on your list.'],
   hi: ['Halo', 'Hi'], exploring: ['kamu sedang menjelajah', 'you are now exploring'],
+  cNear: ['Terdekat', 'Near me'], nearBusy: ['Mencari posisimu…', 'Finding your location…'], nearDenied: ['Lokasi tidak bisa diakses. Aktifkan izin lokasi untuk Searah.', 'Location is unavailable. Allow location access for Searah.'], nearNone: ['Belum ada tempat yang ketemu di sekitarmu. Coba ketik namanya.', 'Nothing found around you yet. Try typing a name.'],
   pickOne: ['Pilih yang kamu maksud.', 'Pick the one you mean.'], already: ['sudah ada di daftar', 'already on your list'],
   areaAsk: ['Aktifkan lokasi', 'Turn on location'], areaOut: ['Di luar Singapura', 'Outside Singapore'],
 });
@@ -70,16 +71,36 @@ function choosePosition(place) {
     ...places.slice(0, -1).map((p, i) => item(`${t('posAfter')} ${tx(p.name)}`, i + 1)),
     item(t('posLast'), places.length));
 }
+// Tab "Terdekat": posisi diambil saat dibuka, lalu tempat di sekitar dicari di peta.
+let nearPos = null, nearList = [], nearState = '';
+async function locateNear() {
+  nearState = 'busy';
+  try {
+    const at = await hereNow();
+    nearPos = { lat: at.lat, lon: at.lon }; nearList = []; nearState = '';
+  } catch { nearState = 'denied'; }
+  const redraw = () => { if (category === 'near' && $('d-mode').open && $('d-mode').querySelector('.cats')) addPlaces(); };
+  redraw();
+  if (nearPos) try { nearList = await Live.nearby(nearPos); redraw(); } catch {}
+}
+const nearPool = () => {
+  const known2 = S.city ? sightsFor[S.city.name] || [] : CATALOG.map(c => ({ name: c[0], lat: c[1], lon: c[2], min: 60, note: '' }));
+  const seen = new Set();
+  return [...known2, ...nearList].filter(p => !seen.has(norm(p.name)) && seen.add(norm(p.name))).filter(p => kmBetween(p, nearPos) < 5);
+};
 function addPlaces() {
+  const isNear = category === 'near';
+  if (isNear && !nearPos && !nearState) locateNear();
   const { origin, places } = openPlaces();
-  const from = origin || places[0] || S.city || { lat: 1.29, lon: 103.85 };
+  const from = (isNear && nearPos) || origin || places[0] || S.city || { lat: 1.29, lon: 103.85 };
   const match = { popular: c => c[6], in: c => c[5] === 'in', out: c => c[5] === 'out' }[category];
   // Di tab "Populer", tempat yang cocok dengan minat ikut ditampilkan dan didahulukan.
-  const pool = S.city ? (sightsFor[S.city.name] || []).filter((p, i) => category === 'popular' ? i < 15 || likesOf(p, false).length : p.io === category).map((p, i) => ({ ...p, liked: likesOf(p, i < 15) }))
+  const pool = isNear ? (nearPos ? nearPool().map(p => ({ ...p, liked: likesOf(p, false) })) : []) : S.city ? (sightsFor[S.city.name] || []).filter((p, i) => category === 'popular' ? i < 15 || likesOf(p, false).length : p.io === category).map((p, i) => ({ ...p, liked: likesOf(p, i < 15) }))
     : CATALOG.map(c => ({ c, p: { name: c[0], lat: c[1], lon: c[2], min: 60, note: '' } })).filter(({ c, p }) => match(c) || (category === 'popular' && likesOf(p, false).length)).map(({ c, p }) => ({ ...p, liked: likesOf(p, !!c[6]) }));
   if (S.city && !sightsFor[S.city.name]) loadSights();
   const list = pool.filter(p => !S.places.some(x => String(x.name) === p.name))
-    .sort((a, b) => b.liked.length - a.liked.length || (category === 'popular' ? 0 : kmBetween(a, from) - kmBetween(b, from)));
+    .sort((a, b) => (isNear ? 0 : b.liked.length - a.liked.length) || (category === 'popular' ? 0 : kmBetween(a, from) - kmBetween(b, from)))
+    .slice(0, isNear ? 20 : undefined);
   // Ketikan menyaring daftar di HP; tombol Cari menambah hasil dari peta. Pengguna selalu memilih sendiri.
   const input = el('input', { type: 'search', placeholder: t('other'), value: query, autocomplete: 'off', enterKeyHint: 'search' });
   input.setAttribute('autocorrect', 'off');
@@ -96,7 +117,7 @@ function addPlaces() {
     const q = norm(input.value), seen = new Set();
     const fresh = p => { const k = `${norm(p.name)}|${p.lat.toFixed(3)}`; return !seen.has(k) && seen.add(k); };
     if (!q) {
-      box.replaceChildren(...list.map(({ liked, ...p }) => row(p, `${ioText(p)} · ${hoursText(p)}${liked.length ? ` · ${t('forYou')}` : ''}`)), ...(list.length ? [] : [el('p', { className: 'mut', textContent: t('allAdded') })]));
+      box.replaceChildren(...list.map(({ liked, ...p }) => row(p, `${ioText(p)} · ${hoursText(p)}${liked.length ? ` · ${t('forYou')}` : ''}`)), ...(list.length ? [] : [el('p', { className: 'mut', textContent: t(!isNear ? 'allAdded' : nearState === 'denied' ? 'nearDenied' : nearPos ? 'nearNone' : 'nearBusy') })]));
       return;
     }
     const near = local.filter(p => norm(p.name).includes(q)).filter(fresh).slice(0, 8);
@@ -120,7 +141,7 @@ function addPlaces() {
   input.oninput = () => { query = input.value; found = []; note.textContent = ''; draw(); };
   input.onkeydown = e => { if (e.key === 'Enter') { input.blur(); search.click(); } };
   sheet(t('pickT'),
-    el('div', { className: 'seg cats' }, ...[['popular', 'popular'], ['in', 'cIn'], ['out', 'cOut']].map(([c, k]) => btn(t(k), () => { category = c; query = ''; addPlaces(); }, { className: category === c ? 'on' : '' }))),
+    el('div', { className: 'seg cats' }, ...[['near', 'cNear'], ['popular', 'popular'], ['in', 'cIn'], ['out', 'cOut']].map(([c, k]) => btn(t(k), () => { category = c; query = ''; if (c === 'near') nearPos = null, nearState = ''; addPlaces(); }, { className: category === c ? 'on' : '' }))),
     el('div', { className: 'row', style: 'margin:10px 0' }, input, search), quickRow(choosePosition), note, box);
   draw();
   if (query && autoSearch) { autoSearch = false; search.click(); }

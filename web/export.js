@@ -1,10 +1,10 @@
 // Export itinerary jadi PDF berbentuk tabel (dibuat di HP, tanpa pustaka), dengan link untuk dibagikan.
 const PUBLIC_URL = 'https://dito-aroes.github.io/Searah/';
-const shareLink = () => (location.protocol.startsWith('http') && !window.claude ? location.origin + location.pathname : PUBLIC_URL) + '#' + encode();
+const shareLink = () => (location.protocol.startsWith('http') && !window.claude ? location.origin + location.pathname : PUBLIC_URL) + '#' + encode(shareRest);
 
 // Baris tabel: tiap tempat berikut cara menuju ke sana.
 function tableRows() {
-    const steps = S.steps.length ? S.steps : Engine.plan(route().map(withHours), atTime(S.start), S.prefs, S.via);
+  const steps = S.steps.length ? S.steps.slice(shareRest ? restStart() : 0) : Engine.plan(route().map(withHours), atTime(S.start), S.prefs, S.via);
   const places = [...route(), ...(S.here ? [S.here] : [])];
   const rows = [];
   let way = [], from = steps[0]?.start;
@@ -87,7 +87,7 @@ function makePdf() {
 
 $('pdf').hidden = !!window.claude;
 $('pdf').onclick = async () => {
-  if (!S.places.length) { $('shareMsg').textContent = t('nothing'); return; }
+  if (!sharedPlaces(shareRest).length) { $('shareMsg').textContent = t(S.places.length ? 'shareNone' : 'nothing'); return; }
   const file = new File([makePdf()], 'searah-itinerary.pdf', { type: 'application/pdf' });
   // Lembar bagikan iPhone: simpan ke File, kirim WhatsApp, cetak, dll.
   if (navigator.canShare?.({ files: [file] })) {

@@ -238,6 +238,16 @@ const Live = (() => {
       io: /museum|gallery|aquarium/.test(e.tags.tourism || '') ? 'in' : /park|garden/.test(e.tags.leisure || '') || /viewpoint|zoo|theme/.test(e.tags.tourism || '') ? 'out' : 'mix',
     }));
   }
+  // Tempat di sekitar posisi: wisata, mal, dan tempat makan.
+  async function nearby(at) {
+    const near = r => `(around:${r},${at.lat},${at.lon})`;
+    const found = await overpass(`nwr["tourism"~"^(attraction|museum|gallery|viewpoint)$"]["name"]${near(1500)};nwr["shop"="mall"]["name"]${near(1500)};nwr["leisure"="park"]["name"]${near(1000)};nwr["amenity"~"^(cafe|restaurant|food_court)$"]["name"]${near(400)};`);
+    return found.map(e => {
+      const eat = /cafe|restaurant|food_court/.test(e.tags.amenity || '');
+      return { name: e.tags['name:en'] || e.tags.name, lat: e.lat, lon: e.lon, min: eat ? 45 : 60, note: '', addr: address(e.tags), io: e.tags.leisure ? 'out' : eat || e.tags.shop || /museum|gallery/.test(e.tags.tourism || '') ? 'in' : 'mix',
+        kinds: [eat && 'food', e.tags.shop && 'shop', e.tags.leisure && 'nature', /museum|gallery/.test(e.tags.tourism || '') && 'culture'].filter(Boolean) };
+    });
+  }
   async function food(at, halal) {
     const near = r => `(around:${r},${at.lat},${at.lon})`;
     const found = await overpass(halal ? `nwr["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]["diet:halal"~"^(yes|only)$"]${near(2500)};` : `nwr["amenity"~"^(restaurant|cafe|food_court)$"]${near(600)};`);
@@ -246,7 +256,7 @@ const Live = (() => {
   }
 
   function clear() { cache.clear(); failed.clear(); persist(); }
-  return { refresh, travel, options, estimate, refine, sights, food, clear, persist, retry: () => failed.clear(), cache };
+  return { refresh, travel, options, estimate, refine, sights, nearby, food, clear, persist, retry: () => failed.clear(), cache };
 })();
 
 // Layar tunggu: garis rute bergerak.
