@@ -653,21 +653,42 @@ function decode(text) {
   } catch { return null; }
 }
 let pending = null;
+// Ganti itinerary dengan kiriman: jejak rencana lama (cadangan, pilihan urutan dan transportasi) ikut dibuang.
+function useIncoming() {
+  if (!pending) return;
+  if (S.running && typeof endTrip === 'function') endTrip(false);
+  delete S.backup; delete S.order;
+  Object.assign(S, pending, { trip: null, via: {}, running: false, steps: [], index: 0 });
+  applyModeNames(); dropIncoming(); $('make').onclick();
+}
+function dropIncoming() {
+  pending = null; showIncoming();
+  if ($('d-mode').open) $('d-mode').close();
+  if (location.hash.startsWith('#i-')) history.replaceState(null, '', location.pathname + location.search);
+}
+const incomingButtons = () => [btn(t('accept'), useIncoming, { className: 'pri' }), btn(t('ignore'), dropIncoming)];
+const incomingText = () => `${t('incoming')}: ${pending.places.length} ${t('places')} · ${pending.start}`;
 function showIncoming() {
   $('incoming').hidden = !pending;
   if (!pending) return;
-  $('incoming').replaceChildren(
-    el('b', { textContent: `${t('incoming')}: ${pending.places.length} ${t('places')}` }),
+  $('incoming').replaceChildren(el('b', { textContent: incomingText() }),
     el('p', { className: 'mut', textContent: pending.places.map(p => tx(p.name)).join(' → ') }),
-    el('div', { className: 'wrap' },
-      btn(t('accept'), () => {
-        Object.assign(S, pending, { trip: null }); applyModeNames(); pending = null; showIncoming(); $('make').onclick();
-      }, { className: 'pri' }),
-      btn(t('ignore'), () => { pending = null; showIncoming(); })));
+    el('div', { className: 'wrap' }, ...incomingButtons()));
+}
+// Konfirmasi muncul di depan layar supaya tidak terlewat.
+function askIncoming() {
+  if (!pending) return;
+  const d = $('d-mode');
+  document.querySelectorAll('dialog[open]').forEach(x => x.close());
+  d.classList.remove('full');
+  d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: incomingText() })),
+    ...pending.places.map((p, i) => el('div', { className: 'line' }, el('span', { textContent: `${i + 1}. ${tx(p.name)}` }))),
+    el('div', { className: 'incomingActions' }, ...incomingButtons()));
+  d.showModal();
 }
 function receive(text) {
   pending = decode(text);
-  if (pending) { $('d-share').close(); S.tab = 'plan'; render(); showIncoming(); scrollTo(0, 0); }
+  if (pending) { $('d-share').close(); S.tab = 'plan'; render(); showIncoming(); scrollTo(0, 0); setTimeout(askIncoming, 50); }
   return !!pending;
 }
 $('share').onclick = async () => {
