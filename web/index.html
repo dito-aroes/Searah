@@ -31,6 +31,7 @@ button.ghost{background:none;color:var(--mut);padding:8px}
 button.no{background:#e5484d;color:#fff}
 input,textarea{width:100%;font-size:16px;background:var(--soft);border:1px solid transparent;border-radius:12px;padding:11px 13px}
 input:focus,textarea:focus{outline:0;border-color:var(--fg)}
+input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:46px}
 h1{font-size:26px;letter-spacing:-.02em;margin:0}h2{font-size:13px;font-weight:600;color:var(--mut);margin:20px 0 8px}
 header{display:flex;align-items:center;gap:6px;margin-bottom:14px}header h1{flex:1}
 .icon{width:38px;height:38px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:13px}
@@ -124,6 +125,7 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <div class="sheethead"><b data-t="settings">Pengaturan trip</b><button class="ghost" type="button" data-close data-t="close">Selesai</button></div>
   <div class="row"><label class="grow mut"><span data-t="startAt"></span><input type="time" id="start"></label>
   <label class="grow mut"><span data-t="maxAt"></span><input type="time" id="max"></label></div>
+  <button id="noMax" class="ghost" type="button" data-t="noMax"></button>
   <h2 data-t="hotelTitle">Hotel</h2>
   <p id="hotelName" class="mut"></p>
   <div class="row"><input id="hotel" class="grow" list="known" data-p="hotelPh"><button id="setHotel" type="button" data-t="set">Pasang</button></div>

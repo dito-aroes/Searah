@@ -31,6 +31,7 @@ Buat `City` baru (`Core/Sources/SGCore/City.swift`): jalur, stasiun, saran, data
 `tools/test.sh` (perlu Swift): tes logika rute, jadwal, dan preferensi. Tampilan SwiftUI hanya bisa diuji di Xcode.
 
 ## Sumber data
+- Pencarian tempat di versi web: Nominatim (© OpenStreetMap contributors). Teks yang dicari dikirim ke layanan itu.
 - Pintu keluar dan kode stasiun: LTA DataMall / data.gov.sg (Singapore Open Data Licence), lewat paket `@olano/mcp-rail-sg`.
 - Bus: github.com/cheeaun/sgbusdata (MIT, lihat `Data/Singapore/LICENSE-sgbusdata`).
 

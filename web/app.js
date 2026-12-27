@@ -56,6 +56,9 @@ const TEXT = {
   pin: ['📌 Kunci di akhir', '📌 Keep last'], unpin: ['Lepas kunci', 'Unpin'],
   firstHint: ['Urutkan: baris pertama tetap jadi awal (atau hotel). Ketuk tempat untuk mengunci yang terakhir.', 'Optimise keeps the first row as start (or the hotel). Tap a place to pin it last.'],
   direction: ['Arah', 'Direction'],
+  searchFail: ['Pencarian tidak bisa dihubungi. Cek internet, atau isi alamat / koordinat (1.3000, 103.8500).', 'Search is unreachable. Check your connection, or enter an address / coordinates (1.3000, 103.8500).'],
+  notFoundHint: ['Coba alamat jalan, kode pos, atau koordinat (1.3000, 103.8500).', 'Try a street address, postcode or coordinates (1.3000, 103.8500).'],
+  noMax: ['Tanpa batas pulang', 'No finish limit'],
   offline: ['Claude tidak bisa dihubungi. Pakai nama dari daftar atau tambahkan @lat,lon.', 'Cannot reach Claude. Use a name from the list or add @lat,lon.'],
 };
 // Teks data (catatan tempat, kategori) yang aslinya berbahasa Indonesia.
@@ -119,18 +122,37 @@ const inSG = p => p && p.lat > 1.15 && p.lat < 1.48 && p.lon > 103.6 && p.lon < 
 async function askClaude(prompt) {
   return sample.json(prompt, canSearch ? { webSearch: true } : {});
 }
-const askError = e => t(e?.code === 'rate_limited' ? 'busy' : 'offline');
+const askError = e => t(e?.code === 'rate_limited' ? 'busy' : sample ? 'offline' : 'searchFail');
+
+// Di luar claude.ai: cari lewat OpenStreetMap (Nominatim), maksimal 1 permintaan per detik.
+let lastSearch = 0;
+async function geocode(text) {
+  // Coba nama lengkap, lalu tanpa embel-embel "by ..." atau keterangan dalam kurung.
+  const tries = [...new Set([text, text.replace(/\s+by\s+.*$|\(.*?\)/gi, '').trim()])].filter(Boolean);
+  for (const q of tries) {
+    await new Promise(r => setTimeout(r, Math.max(0, lastSearch + 1100 - Date.now())));
+    lastSearch = Date.now();
+    const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=sg&q=' + encodeURIComponent(q));
+    if (!res.ok) throw new Error('search ' + res.status);
+    const [hit] = await res.json();
+    if (!hit) continue;
+    const p = { name: text, lat: +hit.lat, lon: +hit.lon, min: 60,
+      note: String(hit.display_name || '').split(',').slice(0, 3).join(',') + ' · © OpenStreetMap' };
+    if (inSG(p)) return p;
+  }
+  return null;
+}
 
 async function resolve(text) {
   // "nama @lat,lon" atau tautan Google Maps lengkap (mengandung @lat,lon).
-  const at = text.match(/[@=](-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+  const at = text.match(/(?:[@=]|^|\s)(1\.\d{3,}),\s*(10[34]\.\d{3,})/);
   if (at) {
     const p = { name: text.slice(0, at.index).replace(/https?:\S*/, '').trim() || (li() ? 'Map point' : 'Titik di peta'), lat: +at[1], lon: +at[2], min: 60, note: '' };
     return inSG(p) ? p : null;
   }
   const hit = lookup(text);
   if (hit) return { ...hit };
-  if (!sample) return null;
+  if (!sample) return geocode(text);
   const r = await askClaude(`Find this place in Singapore: ${JSON.stringify(text)}. Reply with JSON only: {"found":true|false,"name":"","lat":0,"lon":0,"note":"at most 15 words in ${li() ? 'English' : 'Indonesian'}: street or mall and opening hours"}. If you are not reasonably sure where it is, found=false.`);
   const p = r && r.found && { name: String(r.name || text), lat: Number(r.lat), lon: Number(r.lon), min: 60, note: String(r.note || '').slice(0, 140) + (li() ? ' · check Maps' : ' · cek di Maps') };
   return inSG(p) ? p : null;
@@ -214,6 +236,7 @@ function renderSettings() {
   $('fromHotel').checked = S.fromHotel; $('toHotel').checked = S.toHotel;
   $('fromHotel').disabled = $('toHotel').disabled = !S.hotel;
   $('start').value = S.start; $('max').value = S.max;
+  $('noMax').hidden = !S.max;
   $('prefs').replaceChildren(...['mrt', 'bus', 'walk', 'taxi'].map(m => el('div', { className: 'pref' }, el('span', { textContent: t(m) }),
     el('div', { className: 'seg' }, ...['prefer', 'ok', 'avoid'].map(v => btn(t(v), () => { S.prefs = { ...S.prefs, [m]: v }; changed(); },
       { className: S.prefs[m] === v ? (v === 'avoid' ? 'no' : 'on') : '', 'aria-pressed': S.prefs[m] === v }))))));
@@ -311,6 +334,7 @@ $('lang').onclick = () => { S.lang = li() ? 'id' : 'en'; delete $('sample').data
 $('t-plan').onclick = () => { S.tab = 'plan'; save(); render(); };
 $('t-go').onclick = () => { S.tab = 'go'; save(); render(); };
 $('start').onchange = e => { S.start = e.target.value || '09:00'; changed(); };
+$('noMax').onclick = () => { S.max = ''; changed(); };
 $('max').onchange = e => { S.max = e.target.value; changed(); };
 $('fromHotel').onchange = e => { S.fromHotel = e.target.checked; changed(); };
 $('toHotel').onchange = e => { S.toHotel = e.target.checked; changed(); };
@@ -323,7 +347,7 @@ $('setHotel').onclick = async () => {
   try { p = await resolve(v); } catch (e) { error = askError(e); }
   lock(false);
   if (p) { S.hotel = { name: p.name, lat: p.lat, lon: p.lon }; $('hotel').value = ''; changed(); msg(''); }
-  else { render(); $('hotelName').textContent = error || `${t('notFound')}: ${v}`; }
+  else { render(); $('hotelName').textContent = error || `${t('notFound')}: ${v}. ${t('notFoundHint')}`; }
 };
 $('add').onclick = async () => { const v = $('name').value.trim(); if (v && !(await addLines([v])).length) $('name').value = ''; };
 $('name').onkeydown = e => { if (e.key === 'Enter') $('add').click(); };
