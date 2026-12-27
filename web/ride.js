@@ -2,7 +2,7 @@
 Object.assign(TEXT, {
   ride: ['Cara naik transum', 'How to ride'], payWith: ['Bisa bayar pakai', 'Ways to pay'], howTo: ['Cara naik', 'Step by step'], rules: ['Aturan penting', 'Rules to know'],
   rideNone: ['Panduan negara ini belum ada. Sementara, ikuti petunjuk di stasiun atau halte dan cek situs operator setempat.', 'No guide for this country yet. Follow the signs at stations and stops, and check the local operator’s site.'],
-  rideNote: ['Dicek 27 Des 2026. Tarif dan aturan bisa berubah.', 'Checked 27 Dec 2026. Fares and rules can change.'],
+  rideNote: ['Disusun 27 Des 2026, sebagian dari sumber tidak resmi. Tarif dan aturan bisa berubah.', 'Compiled 27 Dec 2026, partly from unofficial sources. Fares and rules can change.'],
   yes: ['Bisa', 'Yes'], no: ['Tidak', 'No'], partly: ['Bus saja', 'Buses only'], official: ['Situs resmi', 'Official site'],
 });
 
