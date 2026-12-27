@@ -237,8 +237,10 @@ function nearStation(p) {
   return `${t('near')} MRT ${s.name} (±${Math.round(d(s) / 10) * 10} m)`;
 }
 // Jam buka: isian sendiri mengalahkan data bawaan.
+// Kunjungan ulang diberi nomor ("Bugis Junction · 2"); data tempatnya tetap dari nama aslinya.
+const baseName = n => String(n).replace(/ · \d+$/, '');
 function hoursOf(p) {
-  const h = { ...HOURS[p.name] };
+  const h = { ...HOURS[baseName(p.name)] };
   if (p.open) h.open = p.open;
   if (p.close) h.close = p.close;
   return Object.keys(h).length ? h : null;

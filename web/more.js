@@ -49,7 +49,7 @@ function quickRow(pick) {
   items.push(...(S.favs || []).filter(f => kmBetween(f, here) < 100 && !(S.hotel && favKey(f) === favKey(S.hotel))).map(f => ({ note: '', ...f, label: f.name })));
   if (!items.length) return null;
   return el('div', {}, el('p', { className: 'mut quickTitle', textContent: t('quick') }), el('div', { className: 'quick' }, ...items.map(({ label, hotel, ...p }) => {
-    const b = btn(label, () => pick(p), { className: 'swap' + (hotel ? '' : ' sel'), disabled: S.places.some(x => String(x.name) === p.name) });
+    const b = btn(label, () => pick(p), { className: 'swap' + (hotel ? '' : ' sel') });
     if (hotel) b.prepend(icon('hotel'));
     return b;
   })));

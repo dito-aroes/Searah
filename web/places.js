@@ -6,6 +6,7 @@ Object.assign(TEXT, {
   posAfter: ['Setelah', 'After'], posLast: ['Paling akhir', 'At the end'], allAdded: ['Semua tempat di kategori ini sudah ada di daftarmu.', 'Everything in this category is already on your list.'],
   hi: ['Halo', 'Hi'], exploring: ['kamu sedang menjelajah', 'you are now exploring'],
   cNear: ['Terdekat', 'Near me'], nearBusy: ['Mencari posisimu…', 'Finding your location…'], nearDenied: ['Lokasi tidak bisa diakses. Aktifkan izin lokasi untuk Searah.', 'Location is unavailable. Allow location access for Searah.'], nearNone: ['Belum ada tempat yang ketemu di sekitarmu. Coba ketik namanya.', 'Nothing found around you yet. Try typing a name.'],
+  wasToday: ['Sudah dikunjungi di perjalanan ini', 'Already visited on this trip'], inPlan: ['Sudah ada di jadwal', 'Already in your plan'], wasHere: ['Kamu pernah ke sini', 'You have been here'], addAgain: ['Tambahkan lagi?', 'Add it again?'],
   pickOne: ['Pilih yang kamu maksud.', 'Pick the one you mean.'], already: ['sudah ada di daftar', 'already on your list'],
   areaAsk: ['Aktifkan lokasi', 'Turn on location'], areaOut: ['Di luar Singapura', 'Outside Singapore'],
 });
@@ -31,8 +32,28 @@ for (const [name, , , open, close, io] of CATALOG) { INDOOR_OUTDOOR[name] ||= io
 
 const kmBetween = (a, b) => Math.hypot(a.lat - b.lat, a.lon - b.lon) * 111;
 
+// Sudah ada di jadwal atau pernah didatangi: tetap boleh ditambah, tapi diberi tahu dulu.
+const placeKey = p => norm(baseName(p.name ?? p));
+function beenThere(place) {
+  const key = placeKey(place), { start } = openPlaces();
+  const at = S.places.map((p, i) => placeKey(p) === key ? i : -1).filter(i => i >= 0);
+  if (at.some(i => i < start)) return t('wasToday');
+  if (at.length) return t('inPlan');
+  const old = (S.log || []).findLast(v => placeKey(v) === key);
+  return old ? `${t('wasHere')} (${new Date(old.at).toLocaleDateString(li() ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short' })})` : '';
+}
+// Nama harus unik karena jadwal mencocokkan tempat lewat namanya.
+function uniquePlace(place) {
+  if (!S.places.some(x => norm(x.name) === norm(place.name))) return place;
+  const { fix, last, ...copy } = place;
+  let n = 2;
+  while (S.places.some(x => norm(x.name) === norm(`${baseName(place.name)} · ${n}`))) n++;
+  return { ...copy, name: `${baseName(place.name)} · ${n}` };
+}
+
 // Sisipkan tempat baru ke bagian yang belum dijalani. `k` = indeks di bagian itu; null = paling hemat jarak.
 function insertPlace(place, k) {
+  place = uniquePlace(place);
   const { origin, places, start } = openPlaces();
   if (k == null) {
     const end = S.hotel && S.toHotel ? S.hotel : null;
@@ -64,7 +85,9 @@ function sheet(title, ...nodes) {
 function choosePosition(place) {
   const { places } = openPlaces();
   const item = (label, k, extra = '') => btn(label, () => { $('d-mode').close(); insertPlace(place, k); }, { className: 'mode ' + extra });
+  const again = beenThere(place);
   sheet(t('where'), el('p', {}, el('b', { textContent: tx(place.name) }), el('br'), el('span', { className: 'mut', textContent: hoursText(place) })),
+    again ? el('div', { className: 'warn', textContent: `${again}. ${t('addAgain')}`, style: 'margin:0 0 10px' }) : '',
     el('div', { className: 'wrap', style: 'margin:0 0 10px' }, favButton(place, () => choosePosition(place))),
     item(t('posBest'), null, 'on'),
     places.length ? item(t('posNext'), 0) : null,
@@ -108,9 +131,10 @@ function addPlaces() {
   const local = S.city ? sightsFor[S.city.name] || [] : [...CATALOG.map(([name, lat, lon]) => ({ name, lat, lon, min: 60, note: '' })), ...[...known.values()]];
   let found = [];
   const row = (p, extra) => {
-    const added = S.places.some(x => norm(x.name) === norm(p.name));
-    const b = btn(p.name, () => choosePosition({ ...p, min: p.min || 30 }), { className: 'mode', disabled: added });
-    b.append(el('small', { textContent: [`±${kmBetween(p, from).toFixed(1)} km`, extra, added ? t('already') : null].filter(Boolean).join(' · ') }));
+    const again = beenThere(p);
+    const b = btn(p.name, () => choosePosition({ ...p, min: p.min || 30 }), { className: 'mode' });
+    b.append(el('small', { textContent: [`±${kmBetween(p, from).toFixed(1)} km`, extra].filter(Boolean).join(' · ') }));
+    if (again) b.append(el('small', { className: 'been', textContent: again }));
     return b;
   };
   const draw = () => {

@@ -8,7 +8,7 @@ Object.assign(TEXT, {
   wxFail: ['Cuaca tidak bisa dimuat', 'Weather unavailable'],
 });
 
-const ioOf = p => p.io || INDOOR_OUTDOOR[p.name] || '';
+const ioOf = p => p.io || INDOOR_OUTDOOR[baseName(p.name)] || '';
 const ioText = p => t(ioOf(p) || 'unknownIO');
 
 let wx = null, wxAt = 0, wxFailed = false;
