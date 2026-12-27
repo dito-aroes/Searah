@@ -117,11 +117,35 @@ function jumpTo(i) {
   Engine.schedule(S.steps, i, Date.now());
   S.index = i; S.running = true; save(); render(); scrollTo(0, 0);
 }
+// Ubah lama kunjungan saat perjalanan berjalan. `replan` = ubah rencana, bukan molor.
+function setDuration(i, minutes, replanned) {
+  const step = S.steps[i], current = S.running && i === S.index;
+  // Kunjungan yang sedang berjalan tidak bisa lebih pendek dari waktu yang sudah dilewati.
+  const least = current ? Math.max(1, Math.ceil((Date.now() - step.start) / MIN)) : 5;
+  const next = Math.min(720, Math.max(least, minutes)), delta = (next - step.minutes) * MIN;
+  step.minutes = next; delete step.warned;
+  const at = S.places.findIndex(p => String(p.name) === String(step.title));
+  if (at >= 0) S.places[at] = { ...S.places[at], min: next };
+  if (replanned) for (const s of S.steps.slice(i)) s.planned += delta;
+  Engine.schedule(S.steps, i, step.start); save(); render();
+}
+function editDuration(i) {
+  const d = $('d-mode'), step = S.steps[i];
+  const set = n => { setDuration(i, n, true); editDuration(i); };
+  d.classList.remove('full');
+  d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: `${t('stay')} · ${tx(step.title)}` }), btn('✕', () => d.close(), { className: 'ghost' })),
+    el('p', { className: 'duration' }, mins(step.minutes), el('small', { textContent: `${hm(step.start)} – ${hm(step.end)}` })),
+    el('div', { className: 'grid', style: '--cols:4' }, ...[-15, -5, 5, 15].map(n => btn(`${n > 0 ? '+' : '−'}${Math.abs(n)}`, () => set(step.minutes + n)))),
+    el('div', { className: 'grid', style: '--cols:3' }, ...[15, 30, 45, 60, 90, 120].map(n => btn(mins(n), () => set(n), { className: 'pick' + (step.minutes === n ? ' on' : '') }))),
+    btn(t('close'), () => d.close(), { className: 'pri wide' }));
+  if (!d.open) d.showModal();
+}
 function visitButtons(step, i) {
   if (step.kind !== 'visit') return null;
   const here = S.running && i === S.index ? null : btn(t('imHere'), () => jumpTo(i), { className: 'swap go' });
   const drop = removeButton(step);
-  return here || drop ? el('div', { className: 'wrap' }, ...[here, drop].filter(Boolean)) : null;
+  const stay = !S.running || i >= S.index ? btn(t('stay'), () => editDuration(i), { className: 'swap' }) : null;
+  return here || stay || drop ? el('div', { className: 'wrap' }, ...[here, stay, drop].filter(Boolean)) : null;
 }
 function orderBanner() {
   const c = orderCheck();
