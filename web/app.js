@@ -495,6 +495,7 @@ addEventListener('hashchange', () => receive(location.hash));
   if (S.places.length !== before) { S.steps = []; S.running = false; S.index = 0; }
   delete S.mode; save();
 }
+for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, e => e.preventDefault(), { passive: false });
 render();
 receive(location.hash);
 if (S.hotel && !S.hotel.addr && location.protocol.startsWith('http') && !window.claude) {
