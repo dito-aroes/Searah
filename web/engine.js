@@ -114,7 +114,7 @@
     const found = [];
     if (prefs.walk !== 'avoid' && walk <= (prefs.walk === 'prefer' ? 30 : 18)) found.push({ c: onFoot, score: walk * 1.5 });
     if (prefs.mrt !== 'avoid') { const r = bestMRT(a, b); if (r) found.push({ c: r, score: r.minutes }); }
-    if (prefs.bus !== 'avoid') { const r = directBus(a, b); if (r && r.minutes < walk * 1.3 + 5) found.push({ c: r, score: r.minutes + 3 }); }
+    if (prefs.bus !== 'avoid') { const r = directBus(a, b); if (r && (r.minutes < walk || prefs.walk === 'avoid')) found.push({ c: r, score: r.minutes + 3 }); }
     // Taksi diberi penalti biaya kecuali memang dipilih.
     if (prefs.taxi !== 'avoid') { const m = 6 + dist(a, b) * 1.35 / 400; found.push({ c: { kind: 'taxi', minutes: m }, score: m + (prefs.taxi === 'prefer' ? 0 : 20) }); }
     const min = list => list.reduce((x, y) => y.score < x.score ? y : x);
@@ -152,11 +152,28 @@
   function schedule(steps, from, at) {
     for (let i = from, t = at; i < steps.length; i++) { steps[i].start = t; t += steps[i].minutes * MIN; steps[i].end = t; }
   }
-  function plan(places, start, prefs) {
+  const toMin = hhmm => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3);
+  const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  // `startMin` = menit sejak 00:00 waktu setempat saat `start`; dipakai untuk mengecek jam buka.
+  function plan(places, start, prefs, startMin) {
     const steps = [];
     places.forEach((p, i) => {
       if (i) steps.push(...travel(places[i - 1], p, prefs));
-      if (p.min > 0) steps.push({ kind: 'visit', title: p.name, detail: p.note || ['Waktunya menikmati', 'Enjoy your visit'], badge: '📍', color: '#0F9D8A', minutes: p.min });
+      if (p.min <= 0) return;
+      const h = p.hr || {}, visit = { kind: 'visit', title: p.name, detail: p.note || ['Waktunya menikmati', 'Enjoy your visit'], badge: '📍', color: '#0F9D8A', minutes: p.min };
+      if (startMin != null) {
+        let now = startMin + steps.reduce((n, s) => n + s.minutes, 0);
+        if (h.open && now < toMin(h.open)) {
+          const wait = Math.ceil(toMin(h.open) - now);
+          steps.push({ kind: 'wait', title: [`Tunggu ${p.name} buka`, `Wait for ${p.name} to open`], detail: [`Buka ${h.open}`, `Opens ${h.open}`], badge: '⏳', color: '#8A6D1D', minutes: wait, dest: { lat: p.lat, lon: p.lon } });
+          now += wait;
+        }
+        const end = Math.ceil(now + p.min);
+        if (h.close && now >= toMin(h.close)) visit.alt = [`Sudah tutup saat tiba (tutup ${h.close})`, `Closed when you arrive (closes ${h.close})`];
+        else if (h.close && end > toMin(h.close)) visit.alt = [`Tutup ${h.close}, sebelum kunjunganmu selesai (${hhmm(end)})`, `Closes ${h.close}, before your visit ends (${hhmm(end)})`];
+        else if (h.best && (now + p.min / 2 < toMin(h.best[0]) || now + p.min / 2 > toMin(h.best[1]))) visit.alt = [`Waktu terbaik ${h.best[0]}–${h.best[1]}`, `Best time ${h.best[0]}–${h.best[1]}`];
+      }
+      steps.push(visit);
     });
     schedule(steps, 0, start);
     steps.forEach(s => s.planned = s.end);
@@ -203,7 +220,57 @@
   }
 
   // Titik pertama tetap; bila `fixedEnd`, titik terakhir juga tetap (pulang ke hotel).
-  function optimize(places, prefs, fixedEnd) {
+  // `startMin` diisi bila jam buka/waktu terbaik (place.hr) ikut dipertimbangkan.
+  function optimize(places, prefs, fixedEnd, startMin) {
+    const order = shortest(places, prefs, fixedEnd);
+    if (startMin == null || !places.some(p => p.hr)) return order;
+    return timed(order, places, prefs, fixedEnd, startMin);
+  }
+  // Skor = jarak & waktu tempuh + penalti tutup, menunggu, dan di luar waktu terbaik.
+  function timed(seed, places, prefs, fixedEnd, startMin) {
+    const home = places[0], last = fixedEnd ? seed.length - 1 : seed.length;
+    const memo = new Map();
+    const leg = (a, b) => {
+      let row = memo.get(a); if (!row) memo.set(a, row = new Map());
+      let v = row.get(b);
+      if (v === undefined) row.set(b, v = { d: dist(a, b) / 1000, m: a === b ? 0 : choose(a, b, prefs).c.minutes });
+      return v;
+    };
+    const score = o => {
+      // Utamakan perhentian pertama yang dekat dari titik berangkat.
+      let t = startMin, s = o.length > 1 ? 60 * leg(home, o[1]).d : 0;
+      t += home.min || 0;
+      for (let i = 1; i < o.length; i++) {
+        const p = o[i], l = leg(o[i - 1], p), h = p.hr || {};
+        t += l.m; s += 15 * l.d + l.m;
+        if (h.open && t < toMin(h.open)) { s += toMin(h.open) - t; t = toMin(h.open); }
+        if (h.close && t + p.min > toMin(h.close)) s += 600 + 2 * (t + p.min - toMin(h.close));
+        if (h.best) { const mid = t + p.min / 2; s += 0.06 * Math.max(0, toMin(h.best[0]) - mid, mid - toMin(h.best[1])); }
+        t += p.min || 0;
+      }
+      return s;
+    };
+    const improve = o => {
+      let best = score(o);
+      for (let again = true; again;) {
+        again = false;
+        for (let i = 1; i < last; i++) for (let j = 1; j < last; j++) {
+          if (i === j) continue;
+          const a = o.slice(), b = o.slice(), c = o.slice();
+          if (i < j) a.splice(i, j - i + 1, ...a.slice(i, j + 1).reverse());
+          b.splice(j, 0, b.splice(i, 1)[0]);
+          [c[i], c[j]] = [c[j], c[i]];
+          for (const x of [a, b, c]) { const v = score(x); if (v < best - 0.01) { o = x; best = v; again = true; } }
+        }
+      }
+      return { o, best };
+    };
+    const mid = seed.slice(1, last), wrap = m => [seed[0], ...m, ...seed.slice(last)];
+    const when = p => p.hr?.best ? toMin(p.hr.best[0]) : p.hr?.open ? toMin(p.hr.open) : 720;
+    return [seed, wrap(mid.slice().reverse()), wrap(mid.slice().sort((a, b) => when(a) - when(b)))].map(improve).reduce((x, y) => y.best < x.best ? y : x).o;
+  }
+
+  function shortest(places, prefs, fixedEnd) {
     const n = places.length, last = fixedEnd ? n - 1 : n;
     if (last <= 2) return places;
     const cost = places.map(() => Array(n).fill(0));

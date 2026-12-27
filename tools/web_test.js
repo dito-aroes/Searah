@@ -1,5 +1,5 @@
 global.self = global;
-require('../web/data.js'); require('../web/engine.js');
+require('../web/data.js'); require('../web/hours.js'); require('../web/engine.js');
 const assert = require('assert');
 const start = Date.parse('2026-12-27T09:00:00+08:00');
 const P = (mrt, bus, walk, taxi) => ({ mrt, bus, walk, taxi });
@@ -23,4 +23,13 @@ assert.strictEqual(s.at(-1).end, target);
 // Pulang-pergi: perhentian pertama harus yang lebih dekat dari titik awal dibanding perhentian terakhir.
 const gap = (a, b) => Math.hypot(a.lat - b.lat, a.lon - b.lon);
 assert(gap(hotel, o[1]) <= gap(o.at(-2), hotel));
+// Jam buka: tidak ada tempat yang dikunjungi setelah tutup, dan berangkat ke yang dekat hotel dulu.
+const inn = { name: 'Hotel', lat: 1.3048509, lon: 103.8527848, min: 0, note: '' };
+const timedList = [inn, ...CITY.sample.slice(1), inn].map(p => ({ ...p, hr: HOURS[p.name] }));
+const t10 = Engine.optimize(timedList, prefs, true, 600);
+assert(t10.length === timedList.length && gap(inn, t10[1]) < 0.01);
+const day = Engine.plan(t10, Date.parse('2026-12-27T10:00:00+08:00'), prefs, 600);
+const hm = x => new Date(x + 8 * 36e5).toISOString().slice(11, 16);
+console.log(day.filter(x => x.kind === 'visit' || x.kind === 'wait').map(x => `${hm(x.start)} ${x.kind === 'wait' ? '(tunggu ' + x.minutes + ' m)' : x.title}${x.alt ? ' [' + x.alt[0] + ']' : ''}`).join('\n'), '\nselesai', hm(day.at(-1).end));
+assert(!day.some(x => x.alt && /tutup/i.test(x.alt[0])));
 console.log('ok');

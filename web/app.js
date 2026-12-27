@@ -59,6 +59,7 @@ const TEXT = {
   searchFail: ['Pencarian tidak bisa dihubungi. Cek internet, atau isi alamat / koordinat (1.3000, 103.8500).', 'Search is unreachable. Check your connection, or enter an address / coordinates (1.3000, 103.8500).'],
   notFoundHint: ['Coba alamat jalan, kode pos, atau koordinat (1.3000, 103.8500).', 'Try a street address, postcode or coordinates (1.3000, 103.8500).'],
   noMax: ['Tanpa batas pulang', 'No finish limit'],
+  openAt: ['Buka', 'Open'], anyTime: ['Buka kapan saja', 'Open any time'], noHours: ['Jam buka belum diketahui', 'Opening hours unknown'], estimate: ['perkiraan', 'estimate'], opens: ['Jam buka', 'Opens'], closes: ['Jam tutup', 'Closes'],
   near: ['dekat', 'near'], check: ['Cek di Maps ↗', 'Check on Maps ↗'],
   offline: ['Claude tidak bisa dihubungi. Pakai nama dari daftar atau tambahkan @lat,lon.', 'Cannot reach Claude. Use a name from the list or add @lat,lon.'],
 };
@@ -141,6 +142,21 @@ function nearStation(p) {
   const d = s => Math.hypot((s.lat - p.lat) * 111320, (s.lon - p.lon) * 111290);
   const s = [...Engine.stations.values()].reduce((x, y) => d(y) < d(x) ? y : x);
   return `${t('near')} MRT ${s.name} (±${Math.round(d(s) / 10) * 10} m)`;
+}
+// Jam buka: isian sendiri mengalahkan data bawaan.
+function hoursOf(p) {
+  const h = { ...HOURS[p.name] };
+  if (p.open) h.open = p.open;
+  if (p.close) h.close = p.close;
+  return Object.keys(h).length ? h : null;
+}
+const withHours = p => ({ ...p, hr: hoursOf(p) });
+const minutesOf = hhmm => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3);
+function hoursText(p) {
+  const h = hoursOf(p);
+  if (!h) return t('noHours');
+  return [h.open || h.close ? `${t('openAt')} ${h.open || '?'}–${h.close || '?'}` : t('anyTime'),
+    h.best ? `⭐ ${h.best[0]}–${h.best[1]}` : null, h.est && !p.open && !p.close ? t('estimate') : null].filter(Boolean).join(' · ');
 }
 const whereIs = p => addressOf(p) || nearStation(p);
 const mapLink = p => el('a', { href: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`, target: '_blank', rel: 'noopener', textContent: t('check') });
@@ -232,10 +248,13 @@ function renderList() {
     const minutes = d => { p.min = Math.max(0, p.min + d); changed(); };
     return el('div', { className: 'place' },
       el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
-        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, (p.last ? '📌 ' : '') + tx(p.name), el('small', { textContent: whereIs(p) })),
+        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, (p.last ? '📌 ' : '') + tx(p.name), el('small', { textContent: whereIs(p) }), el('small', { textContent: '🕘 ' + hoursText(p) })),
         el('span', { className: 'mut', textContent: `${p.min} m` })),
       open ? el('div', { className: 'tools' },
         el('p', { style: 'margin:0 0 10px' }, el('span', { className: 'mut', textContent: whereIs(p) + ' · ' }), mapLink(p)),
+        HOURS[p.name]?.tip ? el('p', { className: 'mut', textContent: tx(HOURS[p.name].tip), style: 'margin:0 0 10px' }) : null,
+        el('div', { className: 'two', style: 'margin:0 0 10px' }, ...['open', 'close'].map(k => el('label', { className: 'mut' }, t(k === 'open' ? 'opens' : 'closes'),
+          el('input', { type: 'time', value: hoursOf(p)?.[k] || '', onchange: e => { if (e.target.value) p[k] = e.target.value; else delete p[k]; changed(); } })))),
         p.note ? el('p', { className: 'mut', textContent: tx(p.note), style: 'margin:0 0 10px' }) : null,
         el('div', { className: 'wrap' },
           btn('−15', () => minutes(-15)), btn('+15', () => minutes(15)),
@@ -388,21 +407,23 @@ $('addPaste').onclick = async () => { $('paste').value = (await addLines($('past
 $('openAdd').onclick = () => $('d-add').showModal();
 $('openShare').onclick = () => $('d-share').showModal();
 for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.target === d || 'close' in e.target.dataset) d.close(); };
+// Urutkan dengan memperhitungkan jam buka, lalu buang data bantu.
+const order = (list, fixedEnd) => Engine.optimize(list.map(withHours), S.prefs, fixedEnd, minutesOf(S.start)).map(({ hr, ...p }) => p);
 $('opt').onclick = () => {
   const h = S.hotel && { ...S.hotel, min: 0, note: '' };
   const pin = S.places.find(p => p.last);
   const list = pin ? [...S.places.filter(p => p !== pin), pin] : S.places;
   if (h && S.fromHotel) {
     const end = !pin && S.toHotel;
-    S.places = Engine.optimize([h, ...list, ...(end ? [h] : [])], S.prefs, !!pin || end).slice(1, end ? -1 : undefined);
-  } else if (h && S.toHotel && !pin) S.places = Engine.optimize([...list, h], S.prefs, true).slice(0, -1);
-  else S.places = Engine.optimize(list, S.prefs, !!pin);
+    S.places = order([h, ...list, ...(end ? [h] : [])], !!pin || end).slice(1, end ? -1 : undefined);
+  } else if (h && S.toHotel && !pin) S.places = order([...list, h], true).slice(0, -1);
+  else S.places = order(list, !!pin);
   changed();
 };
 $('make').onclick = () => {
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
   const at = time => Date.parse(`${day}T${time}:00+08:00`);
-  S.steps = Engine.plan(route(), at(S.start), S.prefs);
+  S.steps = Engine.plan(route().map(withHours), at(S.start), S.prefs, minutesOf(S.start));
   // Batas sebelum jam mulai berarti lewat tengah malam.
   S.limit = S.max ? at(S.max) + (S.max <= S.start ? 864e5 : 0) : 0;
   S.index = 0; S.running = false; S.tab = 'go'; save(); render(); scrollTo(0, 0);
@@ -429,7 +450,7 @@ $('ask').onclick = async () => {
 
 // Share: itinerary dikodekan ke teks (base64url), tanpa server. Penerima menghitung rute yang sama.
 function encode() {
-  const json = JSON.stringify({ v: 2, s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr]) });
+  const json = JSON.stringify({ v: 2, s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close]) });
   const bin = String.fromCharCode(...new TextEncoder().encode(json));
   return 'i-' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -439,7 +460,8 @@ function decode(text) {
     const m = String(text).match(/i-([A-Za-z0-9_-]{20,20000})/);
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note, addr]) => ({
+    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note, addr, open, close]) => ({
+      ...(/^\d\d:\d\d$/.test(open) && { open }), ...(/^\d\d:\d\d$/.test(close) && { close }),
       addr: String(addr || '').slice(0, 160),
       name: String(name).slice(0, 120), lat: Number(lat), lon: Number(lon),
       min: Math.min(480, Math.max(0, Number(min) || 0)), note: String(note || '').slice(0, 300) }));
