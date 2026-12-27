@@ -1,8 +1,9 @@
 // Atur urutan manual (dengan peringatan bila tidak optimal) dan sembunyikan langkah yang sudah lewat.
 
 // Urutan optimal untuk bagian yang belum dijalani, beserta titik awal dan akhirnya.
-function bestOrder() {
+function bestOrder(from) {
   let { origin, places, start } = openPlaces();
+  if (from) origin = from;
   const h = S.hotel && { ...S.hotel, min: 0, note: '' };
   const end = h && S.toHotel ? h : null;
   const pin = places.find(p => p.last);
@@ -62,6 +63,29 @@ function removeButton(step) {
     applyOpen(start, places.filter(p => p !== place));
     scrollTo(0, y);
   }, { className: 'swap drop' });
+}
+// Susun ulang semua tempat yang belum dikunjungi, mulai dari posisi sekarang.
+function optimiseNow() {
+  S.rain = false;
+  const done = () => {
+    const names = openPlaces().places.map(p => tx(p.name));
+    const d = $('d-alert');
+    d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: t('optimised') })),
+      el('p', { textContent: names.join(' → ') }), btn(t('ok'), () => d.close(), { className: 'pri' }));
+    if (!d.open) d.showModal();
+  };
+  const fromPlan = () => { const { list, start } = bestOrder(); applyOpen(start, list); done(); };
+  // Belum mulai atau sedang berkunjung: titik awalnya sudah diketahui (hotel atau tempat ini).
+  if (!S.running || S.steps[S.index].kind === 'visit' || !('geolocation' in navigator) || window.claude) return fromPlan();
+  // Sedang di jalan: pakai GPS kalau bisa.
+  navigator.geolocation.getCurrentPosition(pos => {
+    const here = { name: 'Lokasiku', lat: pos.coords.latitude, lon: pos.coords.longitude, min: 0, note: '' };
+    if (!inSG(here) || pos.coords.accuracy > 300) return fromPlan();
+    const { list, start } = bestOrder(here);
+    S.places = [...S.places.slice(0, start), ...list];
+    routeFromHere({ name: here.name, lat: here.lat, lon: here.lon });
+    done();
+  }, fromPlan, { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 });
 }
 function orderBanner() {
   const c = orderCheck();

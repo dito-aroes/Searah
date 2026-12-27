@@ -86,6 +86,7 @@ function weatherBar() {
       wx?.now ? null : btn(t(S.rain ? 'notRain' : 'imRain'), () => { S.rain = !S.rain; save(); render(); }, { className: 'swap' })),
     !(rain || soon) || !places.length || outdoors ? null : el('div', { className: 'mut', textContent: t('noOut') }),
     el('div', { className: 'actions' }, ...[
+      places.length > 1 && typeof optimiseNow === 'function' ? btn(t('optimise'), optimiseNow) : null,
       (rain || soon) && outdoors ? btn(t('indoorFirst'), indoorFirst) : null,
       (rain || soon) && places.length ? btn(t('ideas'), indoorIdeas) : null,
       S.backup && typeof restoreOriginal === 'function' ? btn(t('undo'), restoreOriginal) : null,

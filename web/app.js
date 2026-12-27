@@ -8,6 +8,9 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
 let arranging = false, showPast = false;
 const TEXT = {
+  pdf: ['📄 Export PDF (tabel)', '📄 Export PDF (table)'], colTime: ['Jam', 'Time'], colPlace: ['Tempat', 'Place'], colWay: ['Cara ke sana', 'How to get there'], colDur: ['Lama', 'Stay'],
+  openLink: ['Buka itinerary ini di Searah >', 'Open this itinerary in Searah >'],
+  optimise: ['✨ Optimalkan rute', '✨ Optimise route'], optimised: ['Urutan baru', 'New order'],
   sureRemove: ['Yakin hapus?', 'Remove it?'],
   notBest: ['Urutan ini belum optimal', 'This order is not optimal'], longer: ['lebih lama di jalan', 'more travel time'], farther: ['lebih jauh', 'farther'],
   closedMore: ['ada tempat yang sudah tutup saat kamu tiba', 'some places will be closed when you arrive'], useBest: ['Pakai urutan optimal', 'Use the best order'],
@@ -37,7 +40,7 @@ const TEXT = {
   searching: ['Mencari', 'Searching for'], notFound: ['Tidak ketemu', 'Not found'], added: ['Ditambahkan.', 'Added.'], addOne: ['+ Tambah', '+ Add'], addedOne: ['✓ Ditambahkan', '✓ Added'],
   finding: ['Mencari saran…', 'Finding ideas…'], noIdeas: ['Tidak ada saran yang cocok.', 'No matching suggestions.'], popular: ['tempat wisata populer', 'popular sights'],
   busy: ['Terlalu sering, coba lagi sebentar.', 'Too many requests, try again shortly.'],
-  shareTitle: ['Bagikan', 'Share'], share: ['Bagikan itinerary', 'Share itinerary'],
+  shareTitle: ['Bagikan', 'Share'], share: ['🔗 Bagikan link itinerary', '🔗 Share itinerary link'],
   importTitle: ['Buka kiriman teman', "Open a friend's itinerary"], open: ['Buka', 'Open'],
   importPh: ['Tempel link atau kode di sini', 'Paste the link or code here'],
   copiedLink: ['Link disalin. Kirim ke temanmu.', 'Link copied. Send it to your friend.'],
