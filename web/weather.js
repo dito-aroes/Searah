@@ -3,8 +3,8 @@ Object.assign(TEXT, {
   in: ['🏠 Indoor', '🏠 Indoor'], out: ['🌳 Outdoor', '🌳 Outdoor'], mix: ['⛱️ Sebagian beratap', '⛱️ Partly sheltered'], unknownIO: ['❔ Indoor/outdoor?', '❔ Indoor/outdoor?'],
   raining: ['Sedang hujan', 'Raining now'], rainSoon: ['Bakal hujan', 'Rain likely'], dry: ['Tidak hujan', 'No rain'], cloudy: ['Berawan', 'Cloudy'],
   chance: ['peluang hujan', 'chance of rain'], imRain: ['☔ Di sini hujan', '☔ It is raining here'], notRain: ['Sudah reda', 'Rain stopped'],
-  indoorFirst: ['☔ Indoor dulu, outdoor nanti', '☔ Indoor first, outdoor later'],
-  ideas: ['Tambah ide indoor', 'Add indoor ideas'], noOut: ['Tidak ada tempat outdoor yang tersisa.', 'No outdoor places left.'],
+  indoorFirst: ['☔ Indoor dulu', '☔ Indoor first'],
+  ideas: ['➕ Ide indoor', '➕ Indoor ideas'], noOut: ['Tidak ada tempat outdoor yang tersisa.', 'No outdoor places left.'],
   wxFail: ['Cuaca tidak bisa dimuat', 'Weather unavailable'],
 });
 
@@ -84,11 +84,12 @@ function weatherBar() {
   box.replaceChildren(...[
     el('div', { className: 'row' }, el('span', { className: 'grow', textContent: [icon, label, wx && `${wx.temp}°`, wx && `${t('chance')} ${wx.chance}%`].filter(Boolean).join(' · ') }),
       wx?.now ? null : btn(t(S.rain ? 'notRain' : 'imRain'), () => { S.rain = !S.rain; save(); render(); }, { className: 'swap' })),
-    el('div', { className: 'wrap' }, typeof hereButton === 'function' ? hereButton() : null,
-      S.backup ? btn(t('undo'), restoreOriginal, { className: 'swap' }) : null),
-    (rain || soon) && places.length ? el('div', { className: 'wrap' },
-      outdoors ? btn(t('indoorFirst'), indoorFirst, { className: 'swap' }) : el('span', { className: 'mut', textContent: t('noOut') }),
-      btn(t('ideas'), indoorIdeas, { className: 'swap' })) : null].filter(Boolean));
+    !(rain || soon) || !places.length || outdoors ? null : el('div', { className: 'mut', textContent: t('noOut') }),
+    el('div', { className: 'actions' }, ...[
+      (rain || soon) && outdoors ? btn(t('indoorFirst'), indoorFirst) : null,
+      (rain || soon) && places.length ? btn(t('ideas'), indoorIdeas) : null,
+      S.backup ? btn(t('undo'), restoreOriginal) : null,
+      !S.running && typeof hereButton === 'function' ? hereButton() : null].filter(Boolean))].filter(Boolean));
 }
 document.addEventListener('visibilitychange', loadWeather);
 setInterval(loadWeather, MIN);

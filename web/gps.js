@@ -1,7 +1,7 @@
 // Deteksi sampai pakai GPS (bisa dimatikan). Hanya bekerja selama app terbuka; posisi tidak dikirim ke mana pun.
 Object.assign(TEXT, {
   arrived: ['✅ Sudah sampai', '✅ I have arrived'], stepDone: ['Selesai, lanjut ▸', 'Done, next ▸'], leave: ['Berangkat sekarang ▸', 'Leave now ▸'],
-  gpsOn: ['📍 GPS aktif · matikan', '📍 GPS on · turn off'], gpsOff: ['📍 Nyalakan deteksi GPS', '📍 Turn on GPS detection'],
+  gpsOn: ['🛰️ GPS: aktif', '🛰️ GPS: on'], gpsOff: ['🛰️ GPS: mati', '🛰️ GPS: off'],
   gpsWait: ['Mencari posisi…', 'Finding your position…'], gpsFar: ['dari tujuan', 'from destination'], gpsWeak: ['Sinyal GPS lemah, konfirmasi manual saja.', 'Weak GPS signal, confirm manually.'],
   gpsDenied: ['Izin lokasi ditolak. Aktifkan di Pengaturan iPhone, atau konfirmasi manual.', 'Location permission denied. Enable it in iPhone Settings, or confirm manually.'],
   arrivedQ: ['Sudah sampai?', 'Arrived?'], youNear: ['Kamu sudah dekat', 'You are close to'], notYet: ['Belum', 'Not yet'],
@@ -55,10 +55,8 @@ function gpsCheck() {
   navigator.vibrate?.(200);
 }
 function gpsBox() {
-  if (window.claude || !('geolocation' in navigator)) return '';
-  return el('div', { style: 'margin:10px 0 0' },
-    btn(t(S.gps ? 'gpsOn' : 'gpsOff'), () => { S.gps = !S.gps; gpsError = ''; snoozed = {}; save(); render(); }),
-    el('div', { id: 'gpsinfo', className: 'mut', textContent: gpsText(), style: 'margin-top:6px' }));
+  if (window.claude || !('geolocation' in navigator)) return null;
+  return btn(t(S.gps ? 'gpsOn' : 'gpsOff'), () => { S.gps = !S.gps; gpsError = ''; snoozed = {}; save(); render(); }, { className: S.gps ? 'sel' : '' });
 }
 document.addEventListener('visibilitychange', gpsSync);
 render();

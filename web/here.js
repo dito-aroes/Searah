@@ -2,7 +2,7 @@
 Object.assign(TEXT, {
   me: ['📍 Lokasiku', '📍 My location'], meT: ['Lokasimu sekarang', 'Your location'], fromHere: ['Buat rute dari sini', 'Route from here'],
   openMaps: ['Lihat di Google Maps ↗', 'View on Google Maps ↗'], outside: ['Lokasimu di luar Singapura.', 'You are outside Singapore.'],
-  undo: ['↩︎ Kembalikan ke rencana semula', '↩︎ Back to the original plan'], accuracy: ['akurasi', 'accuracy'],
+  undo: ['↩︎ Rencana semula', '↩︎ Original plan'], accuracy: ['akurasi', 'accuracy'],
 });
 
 // Simpan daftar sebelum perubahan pertama.
@@ -52,5 +52,5 @@ function routeFromHere(here) {
   S.index = S.running ? Math.min(cut, S.steps.length - 1) : 0;
   S.tab = 'go'; save(); render(); scrollTo(0, 0);
 }
-const hereButton = () => window.claude || !('geolocation' in navigator) ? null : btn(t('me'), myLocation, { className: 'swap' });
+const hereButton = () => window.claude || !('geolocation' in navigator) ? null : btn(t('me'), myLocation);
 render();

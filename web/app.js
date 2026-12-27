@@ -342,7 +342,6 @@ function liveCard() {
     el('div', { className: 'big', textContent: tx(s.title) }),
     el('div', { className: 'mut', textContent: tx(s.detail) }),
     warning(s),
-    typeof modeButton === 'function' ? modeButton(S.index) : null,
     el('div', { className: 'bar' }, el('i', { id: 'fill', style: 'background:' + s.color })),
     el('div', { className: 'row' }, el('b', { id: 'left', className: 'grow' }),
       el('span', { textContent: late > 1 ? `${t('late')} ${late} m` : t('ontime'), style: 'color:' + (late > 1 ? '#ffae57' : '#6fd08c') })),
@@ -350,13 +349,16 @@ function liveCard() {
       if (!next) { S.running = false; } else { Engine.schedule(S.steps, S.index + 1, Date.now()); S.index++; }
       save(); render();
     }, { className: 'pri' }),
-    typeof gpsBox === 'function' ? gpsBox() : null,
-    el('div', { className: 'wrap' },
+    el('div', { className: 'actions' }, ...[
+      typeof modeButton === 'function' ? modeButton(S.index) : null,
+      typeof editPlaces === 'function' ? btn(t('edit'), editPlaces) : null,
+      typeof hereButton === 'function' ? hereButton() : null,
+      typeof gpsBox === 'function' ? gpsBox() : null,
       btn('+10 m', () => { s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
       btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
       late > 1 ? btn(t('catchUp'), () => { Engine.catchUp(S.steps, S.index, S.steps.at(-1).planned); save(); render(); }) : null,
-      btn(t('stop'), () => { S.running = false; save(); render(); })),
-    typeof editPlaces === 'function' ? btn(t('edit'), editPlaces, { style: 'margin-top:8px' }) : null,
+      btn(t('stop'), () => { S.running = false; save(); render(); })].filter(Boolean)),
+    typeof gpsText === 'function' && gpsText() !== null ? el('div', { id: 'gpsinfo', className: 'mut', textContent: gpsText() }) : null,
     el('div', { className: 'next', textContent: `${t('next')}: ${next ? tx(next.title) : t('done')}` }),
     s.dest ? el('p', { style: 'margin:8px 0 0' }, el('a', { href: `https://www.google.com/maps/dir/?api=1&destination=${s.dest.lat},${s.dest.lon}&travelmode=${travel}`, target: '_blank', rel: 'noopener', textContent: t('maps') })) : null,
     limitWarning(S.index)].filter(Boolean));

@@ -1,8 +1,8 @@
 // Pilihan transportasi lain untuk satu ruas perjalanan.
 Object.assign(TEXT, {
-  swap: ['⇄ Ganti transportasi', '⇄ Change transport'], swapT: ['Naik apa?', 'How to get there?'], auto: ['Otomatis (saran app)', 'Automatic (app suggestion)'],
+  swap: ['⇄ Transportasi', '⇄ Transport'], swapT: ['Naik apa?', 'How to get there?'], auto: ['Otomatis (saran app)', 'Automatic (app suggestion)'],
   mWalk: ['🚶 Jalan kaki', '🚶 Walk'], mMrt: ['🚇 MRT', '🚇 MRT'], mBus: ['🚌 Bus', '🚌 Bus'], mTaxi: ['🚕 Taksi/Grab', '🚕 Taxi/Grab'],
-  minutesShort: ['menit', 'min'], route: ['🗺️ Rute di Google Maps', '🗺️ Route on Google Maps'],
+  minutesShort: ['menit', 'min'], route: ['🗺️ Rute', '🗺️ Route'],
 });
 
 // Tempat asal dan tujuan sebuah ruas, dari kunci "asal>tujuan".
@@ -58,7 +58,7 @@ function setMode(key, mode) {
 }
 // Ubah sisa rute saat perjalanan sudah jalan: lewati, dahulukan, atau ganti tempat.
 Object.assign(TEXT, {
-  edit: ['⏭ Lewati / ubah tempat', '⏭ Skip / change places'], editT: ['Tempat berikutnya', 'Upcoming places'],
+  edit: ['⏭ Ubah tempat', '⏭ Edit places'], editT: ['Tempat berikutnya', 'Upcoming places'],
   skip: ['Lewati', 'Skip'], sureSkip: ['Yakin lewati?', 'Skip it?'], first: ['Ke sini dulu', 'Go here first'], replace: ['Ganti', 'Replace'],
   newPlace: ['Tempat pengganti', 'New place'], use: ['Pakai', 'Use'], nothing: ['Tidak ada tempat lagi yang bisa diubah.', 'No upcoming places left to change.'],
 });
