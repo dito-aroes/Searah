@@ -1,0 +1,114 @@
+// Tambah tempat (populer / indoor / outdoor) di posisi mana saja, dan daerah tempat pengguna berada.
+Object.assign(TEXT, {
+  addPlace: ['+ Tambah tempat', '+ Add place'], pickT: ['Tambah tempat', 'Add a place'], popular: ['Populer', 'Popular'], cIn: ['Indoor', 'Indoor'], cOut: ['Outdoor', 'Outdoor'],
+  other: ['Tempat lain: nama, alamat, atau koordinat', 'Another place: name, address or coordinates'], find: ['Cari', 'Search'],
+  where: ['Taruh di mana?', 'Where should it go?'], posBest: ['Posisi terbaik (otomatis)', 'Best position (automatic)'], posNext: ['Berikutnya', 'Next'],
+  posAfter: ['Setelah', 'After'], posLast: ['Paling akhir', 'At the end'], allAdded: ['Semua tempat di kategori ini sudah ada di daftarmu.', 'Everything in this category is already on your list.'],
+  areaAt: ['Kamu di sekitar', 'You are around'], areaAsk: ['Tampilkan daerah tempatku', 'Show which area I am in'], areaOut: ['Kamu di luar Singapura', 'You are outside Singapore'],
+});
+
+// [nama, lat, lon, buka, tutup, io, populer]. Koordinat dan jam perkiraan.
+const CATALOG = [
+  ['Gardens by the Bay', 1.2816, 103.8636, '', '', 'mix', 1], ['Merlion Park', 1.2868, 103.8545, '', '', 'out', 1],
+  ['Marina Bay Sands SkyPark', 1.2834, 103.8607, '11:00', '21:00', 'out', 1], ['Jewel Changi', 1.3603, 103.9894, '', '', 'in', 1],
+  ['Universal Studios Singapore', 1.2540, 103.8238, '10:00', '19:00', 'out', 1], ['Singapore Zoo', 1.4043, 103.7930, '08:30', '18:00', 'out', 1],
+  ['Night Safari', 1.4022, 103.7880, '19:15', '23:59', 'out', 1], ['Singapore Botanic Gardens', 1.3138, 103.8159, '05:00', '23:59', 'out', 1],
+  ['Maxwell Food Centre', 1.2803, 103.8447, '08:00', '22:00', 'in', 1], ['Lau Pa Sat', 1.2807, 103.8504, '', '', 'mix', 1],
+  ['Chinatown', 1.2836, 103.8440, '10:00', '22:00', 'out', 1], ['Haji Lane', 1.3009, 103.8590, '11:00', '22:00', 'out', 1],
+  ['National Gallery', 1.2903, 103.8515, '10:00', '19:00', 'in', 0], ['National Museum of Singapore', 1.2966, 103.8485, '10:00', '19:00', 'in', 0],
+  ['ArtScience Museum', 1.2863, 103.8593, '10:00', '19:00', 'in', 0], ['S.E.A. Aquarium', 1.2583, 103.8205, '10:00', '19:00', 'in', 0],
+  ['The Shoppes at Marina Bay Sands', 1.2840, 103.8590, '10:30', '22:00', 'in', 0], ['ION Orchard', 1.3040, 103.8318, '10:00', '22:00', 'in', 0],
+  ['Bugis Junction', 1.2993, 103.8555, '10:00', '22:00', 'in', 0], ['VivoCity', 1.2644, 103.8222, '10:00', '22:00', 'in', 0],
+  ['Marina Barrage', 1.2806, 103.8708, '', '', 'out', 0], ['Fort Canning Tree Tunnel', 1.2951, 103.8463, '', '', 'out', 0],
+  ['Southern Ridges (Henderson Waves)', 1.2759, 103.8150, '', '', 'out', 0], ['Little India', 1.3066, 103.8518, '', '', 'out', 0],
+  ['Clarke Quay', 1.2906, 103.8465, '', '', 'out', 0], ['Siloso Beach, Sentosa', 1.2545, 103.8115, '', '', 'out', 0],
+  ['East Coast Park', 1.3008, 103.9122, '', '', 'out', 0],
+];
+for (const [name, , , open, close, io] of CATALOG) { INDOOR_OUTDOOR[name] ||= io; if (open) HOURS[name] ||= { open, close, est: true }; }
+
+const kmBetween = (a, b) => Math.hypot(a.lat - b.lat, a.lon - b.lon) * 111;
+
+// Sisipkan tempat baru ke bagian yang belum dijalani. `k` = indeks di bagian itu; null = paling hemat jarak.
+function insertPlace(place, k) {
+  const { origin, places, start } = openPlaces();
+  if (k == null) {
+    const end = S.hotel && S.toHotel ? S.hotel : null;
+    const chain = [origin, ...places, end];
+    const extra = i => { const a = chain[i], b = chain[i + 1]; return (a ? kmBetween(a, place) : 0) + (b ? kmBetween(place, b) : 0) - (a && b ? kmBetween(a, b) : 0); };
+    // Tanpa hotel awal, tempat pertama tetap jadi titik mulai.
+    const from = origin ? 0 : Math.min(1, places.length);
+    k = from;
+    for (let i = from; i <= places.length; i++) if (extra(i) < extra(k)) k = i;
+  }
+  keepOriginal();
+  applyOpen(start, [...places.slice(0, k), place, ...places.slice(k)]);
+}
+
+let category = 'popular';
+function sheet(title, ...nodes) {
+  const d = $('d-mode');
+  d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: title }), btn('✕', () => d.close(), { className: 'ghost' })), ...nodes.filter(Boolean));
+  if (!d.open) d.showModal();
+}
+function choosePosition(place) {
+  const { places } = openPlaces();
+  const item = (label, k, extra = '') => btn(label, () => { $('d-mode').close(); insertPlace(place, k); }, { className: 'mode ' + extra });
+  sheet(t('where'), el('p', {}, el('b', { textContent: tx(place.name) }), el('br'), el('span', { className: 'mut', textContent: hoursText(place) })),
+    item(t('posBest'), null, 'on'),
+    places.length ? item(t('posNext'), 0) : null,
+    ...places.slice(0, -1).map((p, i) => item(`${t('posAfter')} ${tx(p.name)}`, i + 1)),
+    item(t('posLast'), places.length));
+}
+function addPlaces() {
+  const { origin, places } = openPlaces();
+  const from = origin || places[0] || { lat: 1.29, lon: 103.85 };
+  const match = { popular: c => c[6], in: c => c[5] === 'in', out: c => c[5] === 'out' }[category];
+  const list = CATALOG.filter(c => match(c) && !S.places.some(p => String(p.name) === c[0]))
+    .map(([name, lat, lon]) => ({ name, lat, lon, min: 60, note: '' }))
+    .sort((a, b) => category === 'popular' ? 0 : kmBetween(a, from) - kmBetween(b, from));
+  const input = el('input', { type: 'text', placeholder: t('other') }), note = el('p', { className: 'mut' });
+  const search = btn(t('find'), async () => {
+    const v = input.value.trim();
+    if (!v || busy) return;
+    lock(true); note.textContent = `${t('searching')} ${v}…`;
+    let found = null, error = null;
+    try { found = await resolve(v); } catch (e) { error = askError(e); }
+    lock(false);
+    if (!found) note.textContent = error || `${t('notFound')}: ${v}. ${t('notFoundHint')}`;
+    else if (S.places.some(p => String(p.name) === String(found.name))) note.textContent = `${t('dupe')}: ${tx(found.name)}`;
+    else choosePosition(found);
+  });
+  input.onkeydown = e => { if (e.key === 'Enter') search.click(); };
+  sheet(t('pickT'),
+    el('div', { className: 'seg cats' }, ...[['popular', 'popular'], ['in', 'cIn'], ['out', 'cOut']].map(([c, k]) => btn(t(k), () => { category = c; addPlaces(); }, { className: category === c ? 'on' : '' }))),
+    el('div', { className: 'row', style: 'margin:10px 0' }, input, search), note,
+    ...list.map(p => {
+      const b = btn(p.name, () => choosePosition(p), { className: 'mode' });
+      b.append(el('small', { textContent: `±${kmBetween(p, from).toFixed(1)} km · ${t(INDOOR_OUTDOOR[p.name])} · ${hoursText(p)}` }));
+      return b;
+    }),
+    list.length ? null : el('p', { className: 'mut', textContent: t('allAdded') }));
+}
+
+// Daerah tempat pengguna sekarang, diambil dari stasiun MRT terdekat (tanpa jaringan).
+let area = null, areaAt = 0;
+function locate(force) {
+  if (window.claude || !('geolocation' in navigator) || !(S.showArea || S.gps) || document.hidden) return;
+  if (!force && Date.now() - areaAt < MIN) return;
+  areaAt = Date.now();
+  navigator.geolocation.getCurrentPosition(p => { area = { lat: p.coords.latitude, lon: p.coords.longitude }; weatherBar(); }, () => { area = null; }, { maximumAge: 30000, timeout: 15000 });
+}
+function locationRow() {
+  if (window.claude || !('geolocation' in navigator)) return null;
+  if (!area) return btn(t('areaAsk'), () => { S.showArea = true; save(); locate(true); }, { className: 'area' }, );
+  const near = [...Engine.stations.values()].reduce((a, b) => kmBetween(b, area) < kmBetween(a, area) ? b : a);
+  const row = btn('', myLocation, { className: 'area' });
+  row.append(icon('pin'), el('span', { textContent: inSG(area) ? `${t('areaAt')} ${near.name}` : t('areaOut') }));
+  return row;
+}
+document.addEventListener('visibilitychange', () => locate(true));
+setInterval(locate, 15000);
+
+$('pick').onclick = () => { $('d-add').close(); addPlaces(); };
+render();
+locate(true);

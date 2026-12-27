@@ -4,7 +4,7 @@ Object.assign(TEXT, {
   raining: ['Sedang hujan', 'Raining now'], rainSoon: ['Bakal hujan', 'Rain likely'], dry: ['Tidak hujan', 'No rain'], cloudy: ['Berawan', 'Cloudy'],
   chance: ['peluang hujan', 'chance of rain'], imRain: ['Di sini hujan', 'It is raining here'], notRain: ['Sudah reda', 'Rain stopped'],
   orderMode: ['Urutan', 'Order'], order_best: ['Optimal', 'Optimised'], order_in: ['Indoor dulu', 'Indoor first'], order_out: ['Outdoor dulu', 'Outdoor first'],
-  ideas: ['Ide indoor', 'Indoor ideas'], 
+   
   wxFail: ['Cuaca tidak bisa dimuat', 'Weather unavailable'],
 });
 
@@ -43,35 +43,20 @@ function applyOpen(start, list) {
   if (had && route().length > 1) $('make').onclick();
 }
 const clockNow = () => Math.floor(Date.now() / MIN + 480) % 1440;
-function indoorIdeas() {
-  const { origin, places, start } = openPlaces();
-  const from = origin || places[0] || { lat: 1.29, lon: 103.85 };
-  const d = $('d-mode');
-  const list = RAINY.filter(([name]) => !S.places.some(p => p.name === name))
-    .map(([name, lat, lon]) => ({ name, lat, lon, min: 60, note: '', km: Math.hypot(lat - from.lat, lon - from.lon) * 111 }))
-    .sort((a, b) => a.km - b.km);
-  d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: t('ideas') }), btn('✕', () => d.close(), { className: 'ghost' })),
-    ...list.map(({ km, ...p }) => {
-      const b = btn(p.name, () => { d.close(); keepOriginal(); applyOpen(start, [p, ...openPlaces().places]); }, { className: 'mode' });
-      b.append(el('small', { textContent: `±${km.toFixed(1)} km · ${hoursText(p)}` }));
-      return b;
-    }));
-  d.showModal();
-}
-
 function weatherBar() {
   const box = $('weather');
   const rain = S.rain || wx?.now, soon = !rain && wx?.chance >= 60;
-  const icon = rain ? '' : soon ? '' : wx ? (wx.code <= 1 ? '' : '') : '';
+  const sky = rain || soon ? 'rain' : wx && wx.code <= 1 ? 'sun' : 'cloud';
   const label = rain ? t('raining') : soon ? t('rainSoon') : wx ? t(wx.code <= 1 ? 'dry' : 'cloudy') : wxFailed ? t('wxFail') : '';
   const places = openPlaces().places;
   box.replaceChildren(...[
-    el('div', { className: 'row' }, el('span', { className: 'grow', textContent: [icon, label, wx && `${wx.temp}°`, wx && `${t('chance')} ${wx.chance}%`].filter(Boolean).join(' · ') }),
+    typeof locationRow === 'function' ? locationRow() : null,
+    el('div', { className: 'row' }, el('span', { className: 'grow' }, icon(sky), [label, wx && `${wx.temp}°`, wx && `${t('chance')} ${wx.chance}%`].filter(Boolean).join(' · ')),
       wx?.now ? null : btn(t(S.rain ? 'notRain' : 'imRain'), () => { S.rain = !S.rain; save(); render(); }, { className: 'swap' })),
     places.length > 1 && typeof setOrder === 'function' ? el('div', { className: 'seg modes', role: 'group', 'aria-label': t('orderMode') },
       ...['best', 'in', 'out'].map(m => btn(t('order_' + m), () => setOrder(m), { className: (S.order || 'best') === m ? 'on' : '' }))) : null,
     el('div', { className: 'actions' }, ...[
-      (rain || soon) && places.length ? btn(t('ideas'), indoorIdeas, { className: 'rain' }) : null,
+      typeof addPlaces === 'function' ? btn(t('addPlace'), addPlaces, { className: (rain || soon) ? 'rain' : 'tint' }) : null,
       S.backup && typeof restoreOriginal === 'function' ? btn(t('undo'), restoreOriginal) : null,
       !S.running && typeof hereButton === 'function' ? hereButton() : null].filter(Boolean))].filter(Boolean));
 }

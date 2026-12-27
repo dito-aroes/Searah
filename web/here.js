@@ -53,5 +53,5 @@ function routeFromHere(here) {
   S.index = S.running ? Math.min(cut, S.steps.length - 1) : 0;
   S.tab = 'go'; save(); render(); scrollTo(0, 0);
 }
-const hereButton = () => window.claude || !('geolocation' in navigator) ? null : btn(t('me'), myLocation);
+const hereButton = () => window.claude || !('geolocation' in navigator) ? null : (() => { const b = btn(t('me'), myLocation); b.prepend(icon('pin')); return b; })();
 render();

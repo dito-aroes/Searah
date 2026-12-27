@@ -93,6 +93,25 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 const btn = (label, onclick, extra = {}) => el('button', { type: 'button', textContent: label, onclick, ...extra });
+// Ikon garis sederhana, hanya untuk cuaca, hotel, lokasi, dan transportasi.
+const ICONS = {
+  pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  hotel: 'M3 20V5M3 15h18v5M21 15v-3a3 3 0 0 0-3-3h-7v6M7 12.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z',
+  mrt: 'M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 10h14M9 14h.01M15 14h.01M8 17l-2 4M16 17l2 4',
+  bus: 'M5 4h14a1 1 0 0 1 1 1v12H4V5a1 1 0 0 1 1-1zM4 11h16M8 14h.01M16 14h.01M7 17v3M17 17v3',
+  walk: 'M13 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 8l-3 2-1 4M12 8l1 5 3 3 1 5M13 13l-2 3-3 5M12 8l3 3 3 1',
+  taxi: 'M5 11l2-5h10l2 5M4 11h16v6H4zM7 17v2M17 17v2M7.5 14h.01M16.5 14h.01M10 3h4v3h-4z',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19',
+  cloud: 'M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z',
+  rain: 'M7 15h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15zM8 18l-1 3M13 18l-1 3M18 18l-1 3',
+};
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'ic'); svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', ICONS[name]); svg.append(path);
+  return svg;
+}
 // Lencana berupa teks pendek; jalur MRT tetap memakai kode jalurnya.
 const badge = s => el('span', { className: 'badge', textContent: { walk: ['Jalan', 'Walk'], taxi: ['Taksi', 'Taxi'], bus: ['Bus', 'Bus'], visit: ['Kunjung', 'Visit'], wait: ['Tunggu', 'Wait'] }[s.kind]?.[li()] ?? s.badge, style: 'background:' + s.color });
 const msg = t => $('msg').textContent = t;
@@ -303,8 +322,8 @@ function route(places = S.places) {
 }
 function renderSettings() {
   const wanted = ['mrt', 'bus', 'walk', 'taxi'].filter(m => S.prefs[m] === 'prefer').map(t).join(', ');
-  const chip = text => btn(text, () => $('d-set').showModal());
-  $('chips').replaceChildren(chip(`${S.start}${S.max ? ` – ${S.max}` : ''}`), chip(`${S.hotel ? S.hotel.name : t('noHotelChip')}`), chip(`${wanted || t('prefTitle')}`));
+  const chip = (text, name) => { const b = btn(text, () => $('d-set').showModal()); if (name) b.prepend(icon(name)); return b; };
+  $('chips').replaceChildren(chip(`${S.start}${S.max ? ` – ${S.max}` : ''}`), chip(`${S.hotel ? S.hotel.name : t('noHotelChip')}`, 'hotel'), chip(`${wanted || t('prefTitle')}`, ['mrt', 'bus', 'walk', 'taxi'].find(m => S.prefs[m] === 'prefer') || 'mrt'));
   $('hotelName').replaceChildren(...(S.hotel
     ? [el('b', { textContent: '' + S.hotel.name }), el('br'), whereIs(S.hotel) + ' · ', mapLink(S.hotel), el('br'), btn(t('removeHotel'), () => { S.hotel = null; changed(); }, { className: 'danger' })]
     : [t('noHotel')]));
@@ -312,7 +331,7 @@ function renderSettings() {
   $('fromHotel').disabled = $('toHotel').disabled = !S.hotel;
   $('start').value = S.start; $('max').value = S.max;
   $('noMax').hidden = !S.max;
-  $('prefs').replaceChildren(...['mrt', 'bus', 'walk', 'taxi'].map(m => el('div', { className: 'pref' }, el('span', { textContent: t(m) }),
+  $('prefs').replaceChildren(...['mrt', 'bus', 'walk', 'taxi'].map(m => el('div', { className: 'pref' }, el('span', {}, icon(m), t(m)),
     el('div', { className: 'seg' }, ...['prefer', 'ok', 'avoid'].map(v => btn(t(v), () => { S.prefs = { ...S.prefs, [m]: v }; changed(); },
       { className: S.prefs[m] === v ? (v === 'avoid' ? 'no' : 'on') : '', 'aria-pressed': S.prefs[m] === v }))))));
 }

@@ -22,10 +22,3 @@ self.INDOOR_OUTDOOR = {
   'Little India': 'out', 'National Gallery': 'in', 'Jewel Changi': 'in', 'Bugis Street': 'in', 'Singapore Botanic Gardens': 'out',
   'Southern Ridges (Henderson Waves)': 'out', 'MRT Bayfront (mulai)': 'in',
 };
-// Ide tempat indoor saat hujan. Koordinat dan jam perkiraan.
-self.RAINY = [
-  ['National Gallery', 1.2903, 103.8515, '10:00', '19:00'], ['National Museum of Singapore', 1.2966, 103.8485, '10:00', '19:00'],
-  ['ArtScience Museum', 1.2863, 103.8593, '10:00', '19:00'], ['The Shoppes at Marina Bay Sands', 1.2840, 103.8590, '10:30', '22:00'],
-  ['Bugis Junction', 1.2993, 103.8555, '10:00', '22:00'], ['VivoCity', 1.2644, 103.8222, '10:00', '22:00'],
-];
-for (const [name, , , open, close] of self.RAINY) { self.INDOOR_OUTDOOR[name] = 'in'; self.HOURS[name] ||= { open, close, est: true }; }

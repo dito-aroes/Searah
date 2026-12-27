@@ -65,6 +65,10 @@ a{color:var(--brand)}
 #top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px}
 #top header{margin-bottom:10px}
 .past{width:100%;margin:0 0 12px}
+.ic{width:16px;height:16px;flex:none;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button.area{display:flex;align-items:center;justify-content:center;width:100%;margin:0 0 8px}
+.cats button{margin:0}
+#d-mode input{min-width:0;flex:1}
 #weather .modes{margin-top:8px}
 #weather .modes button{font-size:14px;padding:9px 4px;margin:0}
 #weather .modes button.on{background:var(--brand);color:#fff}
@@ -163,6 +167,7 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <div class="row"><input id="name" class="grow" list="known" data-p="namePh"><button id="add" class="pri" type="button" data-t="add">Tambah</button></div>
   <datalist id="known"></datalist>
   <p class="mut" id="msg" role="status"></p>
+  <button id="pick" type="button" style="width:100%">Populer · Indoor · Outdoor</button>
   <details><summary data-t="paste">Tempel banyak sekaligus</summary>
     <textarea id="paste" data-p="pastePh" rows="6"></textarea>
     <button id="addPaste" class="pri" type="button" data-t="addAll">Tambahkan semua</button></details>
@@ -200,17 +205,18 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=8"></script>
-<script src="hours.js?v=8"></script>
-<script src="engine.js?v=8"></script>
-<script src="app.js?v=8"></script>
-<script src="modes.js?v=8"></script>
-<script src="notify.js?v=8"></script>
-<script src="gps.js?v=8"></script>
-<script src="weather.js?v=8"></script>
-<script src="here.js?v=8"></script>
-<script src="order.js?v=8"></script>
-<script src="export.js?v=8"></script>
-<script src="update.js?v=8"></script>
+<script src="data.js?v=9"></script>
+<script src="hours.js?v=9"></script>
+<script src="engine.js?v=9"></script>
+<script src="app.js?v=9"></script>
+<script src="modes.js?v=9"></script>
+<script src="notify.js?v=9"></script>
+<script src="gps.js?v=9"></script>
+<script src="weather.js?v=9"></script>
+<script src="here.js?v=9"></script>
+<script src="order.js?v=9"></script>
+<script src="export.js?v=9"></script>
+<script src="places.js?v=9"></script>
+<script src="update.js?v=9"></script>
 </body>
 </html>
