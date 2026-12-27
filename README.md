@@ -41,3 +41,10 @@ Buat `City` baru (`Core/Sources/SGCore/City.swift`): jalur, stasiun, saran, data
 Buka `web/index.html`, atau host folder `web/` di GitHub Pages. Tanpa Live Activity. Saran dan pencarian lewat Claude hanya aktif di halaman claude.ai. Data dibuat dari kode Swift; uji dengan `node tools/web_test.js`.
 
 Bahasa: tombol ID/EN. Share: tombol "Bagikan itinerary" membuat link (di hosting sendiri) atau kode (di claude.ai); penerima menghitung rute yang sama di perangkatnya.
+
+## Kota lain dan data online
+
+- Rute dan jadwal keberangkatan diambil online dari [Transitous](https://transitous.org) untuk semua kota. Data MRT/bus bawaan Singapura hanya cadangan bila layanan gagal.
+- Tempat populer dan restoran (termasuk tag halal) dari OpenStreetMap lewat Overpass; pencarian alamat lewat Nominatim; cuaca dan zona waktu dari Open-Meteo.
+- Layanan di atas gratis dan punya batas pemakaian. Periksa kebijakannya sebelum app dibagikan ke banyak orang.
+- Rute tidak disimpan untuk offline kecuali dinyalakan di Profil.

@@ -102,7 +102,9 @@
   // prefs: { mrt, bus, walk, taxi } bernilai 'prefer' | 'ok' | 'avoid'.
   const MODES = ['mrt', 'bus', 'walk', 'taxi'];
   const picks = new Map();
+  const live = () => typeof Live !== 'undefined' && !self.claude;
   function choose(a, b, prefs) {
+    if (live() && self.cityNow?.()) return { c: Live.estimate(a, b, prefs) };
     const key = [a.lat, a.lon, b.lat, b.lon, ...MODES.map(m => prefs[m])].join();
     if (!picks.has(key)) picks.set(key, pick(a, b, prefs));
     return picks.get(key);
@@ -131,12 +133,16 @@
     if (mode === 'taxi') return { kind: 'taxi', minutes: 6 + dist(a, b) * 1.35 / 400 };
     return mode === 'mrt' ? bestMRT(a, b, true) : mode === 'bus' ? directBus(a, b) : null;
   }
-  const legOptions = (a, b, prefs) => MODES.filter(m => option(a, b, m)).map(mode => ({ mode, steps: travel(a, b, prefs, mode) }));
+  const legOptions = (a, b, prefs) => live() ? Live.options(a, b, prefs) : MODES.filter(m => option(a, b, m)).map(mode => ({ mode, steps: travel(a, b, prefs, mode) }));
 
+  // Online untuk semua kota; data bawaan Singapura hanya cadangan.
   function travel(a, b, prefs, mode) {
+    return (live() && Live.travel(a, b, prefs, mode)) || localTravel(a, b, prefs, mode);
+  }
+  function localTravel(a, b, prefs, mode) {
     const forced = mode && option(a, b, mode);
     const { c, note } = forced ? { c: forced } : choose(a, b, prefs);
-    const walk = (title, m, extra = ['', '']) => ({ kind: 'walk', title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '', color: '#5B6B7F', minutes: walkMin(m) });
+    const walk = (title, m, extra = ['', '']) => ({ kind: 'walk', mode: 'walk', m, title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '', color: '#5B6B7F', minutes: walkMin(m) });
     let out;
     if (c.kind === 'walk') out = [walk([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(a, b))];
     else if (c.kind === 'taxi') out = [{ kind: 'taxi', title: [`Taksi/Grab ke ${b.name}`, `Taxi/Grab to ${b.name}`], detail: ['id', 'en'].map((l, i) => `±${(dist(a, b) * 1.35 / 1000).toFixed(1)} km · ${['tarif cek di aplikasi', 'check fare in the app'][i]}`), badge: '', color: '#2E7D32', minutes: Math.ceil(c.minutes) }];
@@ -167,8 +173,8 @@
   }
   const toMin = hhmm => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3);
   const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  // Jam buka dihitung dalam waktu Singapura (UTC+8).
-  const clockMin = ms => Math.floor(ms / MIN + 480) % 1440;
+  // Jam buka dihitung dalam waktu setempat kota tujuan.
+  const clockMin = ms => Math.floor(ms / MIN + (self.zoneOffset ? self.zoneOffset(ms) : 480)) % 1440;
   const waitStep = (name, open, until, dest) => ({ kind: 'wait', title: [`Tunggu ${name} buka`, `Wait for ${name} to open`], detail: [`Buka ${open}`, `Opens ${open}`], badge: '', color: '#8A6D1D', minutes: 0, until, dest });
   const opensAt = (open, ms) => ms + (toMin(open) - clockMin(ms)) * MIN;
   // Peringatan jam buka untuk satu kunjungan, dihitung dari jadwal saat ini.
@@ -340,5 +346,5 @@
     return places.map(near).filter((n, i, a) => n !== a[i - 1]);
   }
 
-  self.Engine = { areas, advice, legOptions, swapLeg, plan, schedule, catchUp, optimize, stations };
+  self.Engine = { localTravel, clockMin, areas, advice, legOptions, swapLeg, plan, schedule, catchUp, optimize, stations };
 })();

@@ -25,7 +25,7 @@ function myLocation() {
   navigator.geolocation.getCurrentPosition(async pos => {
     const here = { name: 'Lokasiku', lat: pos.coords.latitude, lon: pos.coords.longitude };
     const info = el('p', { textContent: nearStation(here) });
-    const inside = inSG(here);
+    const inside = inArea(here);
     show(info, el('p', { className: 'mut', textContent: `${t('accuracy')} ±${Math.round(pos.coords.accuracy)} m` }),
       el('p', {}, mapLink({ ...here })),
       inside && S.places.length ? btn(t('fromHere'), () => { d.close(); routeFromHere(here); }, { className: 'pri' }) : null,

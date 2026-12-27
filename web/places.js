@@ -45,6 +45,13 @@ function insertPlace(place, k) {
 }
 
 let category = 'popular';
+const sightsFor = {};
+async function loadSights() {
+  const name = S.city.name;
+  loading(t('loadPlace'));
+  try { sightsFor[name] = await Live.sights(S.city); loading(null); if ($('d-mode').open) addPlaces(); }
+  catch { loading(null); }
+}
 function sheet(title, ...nodes) {
   const d = $('d-mode');
   d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: title }), btn('✕', () => d.close(), { className: 'ghost' })), ...nodes.filter(Boolean));
@@ -61,10 +68,12 @@ function choosePosition(place) {
 }
 function addPlaces() {
   const { origin, places } = openPlaces();
-  const from = origin || places[0] || { lat: 1.29, lon: 103.85 };
+  const from = origin || places[0] || S.city || { lat: 1.29, lon: 103.85 };
   const match = { popular: c => c[6], in: c => c[5] === 'in', out: c => c[5] === 'out' }[category];
-  const list = CATALOG.filter(c => match(c) && !S.places.some(p => String(p.name) === c[0]))
-    .map(([name, lat, lon]) => ({ name, lat, lon, min: 60, note: '' }))
+  const pool = S.city ? (sightsFor[S.city.name] || []).filter((p, i) => category === 'popular' ? i < 15 : p.io === category)
+    : CATALOG.filter(match).map(([name, lat, lon]) => ({ name, lat, lon, min: 60, note: '' }));
+  if (S.city && !sightsFor[S.city.name]) loadSights();
+  const list = pool.filter(p => !S.places.some(x => String(x.name) === p.name))
     .sort((a, b) => category === 'popular' ? 0 : kmBetween(a, from) - kmBetween(b, from));
   const input = el('input', { type: 'text', placeholder: t('other') }), note = el('p', { className: 'mut' });
   const search = btn(t('find'), async () => {
@@ -84,7 +93,7 @@ function addPlaces() {
     el('div', { className: 'row', style: 'margin:10px 0' }, input, search), note,
     ...list.map(p => {
       const b = btn(p.name, () => choosePosition(p), { className: 'mode' });
-      b.append(el('small', { textContent: `±${kmBetween(p, from).toFixed(1)} km · ${t(INDOOR_OUTDOOR[p.name])} · ${hoursText(p)}` }));
+      b.append(el('small', { textContent: `±${kmBetween(p, from).toFixed(1)} km · ${ioText(p)} · ${hoursText(p)}` }));
       return b;
     }),
     list.length ? null : el('p', { className: 'mut', textContent: t('allAdded') }));
@@ -110,7 +119,7 @@ function locate(force) {
 function locationRow() {
   if (window.claude || !('geolocation' in navigator)) return null;
   const near = area && [...Engine.stations.values()].reduce((a, b) => kmBetween(b, area) < kmBetween(a, area) ? b : a);
-  const text = !area ? t('areaAsk') : areaName || (inSG(area) ? `${near.name}, Singapore` : t('areaOut'));
+  const text = !area ? t('areaAsk') : areaName || (inSG(area) ? `${near.name}, Singapore` : `${area.lat.toFixed(3)}, ${area.lon.toFixed(3)}`);
   const row = btn('', area ? myLocation : () => locate(true), { className: 'area' });
   row.append(icon('locate'), el('span', { textContent: text }));
   return row;

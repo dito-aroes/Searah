@@ -37,7 +37,7 @@ const TEXT = {
   late: ['telat', 'late'], ontime: ['tepat waktu', 'on time'], next: ['Berikutnya', 'Next'], done: ['selesai', 'finish'],
   advance: ['Lanjut ▸', 'Next ▸'], back: ['◂ Kembali', '◂ Back'], catchUp: ['Kejar jadwal', 'Catch up'],
   maps: ['Buka di Google Maps ↗', 'Open in Google Maps ↗'], remaining: ['lagi', 'left'],
-  timeUp: ['Waktunya habis, ketuk Lanjut', 'Time is up, tap Next'],
+  overTime: ['lewat', 'over'],
   noPlan: ['Belum ada jadwal. Isi itinerary di tab Rencana lalu ketuk Buat jadwal.', 'No schedule yet. Fill in the Plan tab, then tap Build schedule.'],
   searching: ['Mencari', 'Searching for'], notFound: ['Tidak ketemu', 'Not found'], added: ['Ditambahkan.', 'Added.'], addOne: ['+ Tambah', '+ Add'], addedOne: ['Ditambahkan', 'Added'],
   finding: ['Mencari saran…', 'Finding ideas…'], noIdeas: ['Tidak ada saran yang cocok.', 'No matching suggestions.'], popular: ['tempat wisata populer', 'popular sights'],
@@ -85,12 +85,31 @@ const li = () => S.lang === 'en' ? 1 : 0;
 const t = k => TEXT[k][li()];
 // Teks langkah berbentuk [id, en]; jadwal lama yang tersimpan berupa string biasa.
 const tx = v => Array.isArray(v) ? v[li()] : (li() && DATA_EN[v]) || v;
-const hm = d => new Date(d).toLocaleTimeString('en-GB', { timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit' });
+// Zona waktu kota tujuan (Singapura bila belum memilih kota).
+const zone = () => S.city?.tz || 'Asia/Singapore';
+self.cityNow = () => S.city;
+const hm = d => new Date(d).toLocaleTimeString('en-GB', { timeZone: zone(), hour: '2-digit', minute: '2-digit' });
+var zoneOffset = ms => { const p = new Date(ms).toLocaleString('sv-SE', { timeZone: zone() }); return Math.round((Date.parse(p.replace(' ', 'T') + 'Z') - ms) / 60000); };
+// Tanggal hari yang sedang dibuka dalam rencana beberapa hari.
+function tripDate() {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: zone() });
+  if (!S.trip?.date) return today;
+  return new Date(Date.parse(S.trip.date + 'T12:00:00Z') + S.trip.day * 86400000).toISOString().slice(0, 10);
+}
+const atTime = time => { const guess = Date.parse(`${tripDate()}T${time}:00Z`); return guess - zoneOffset(guess) * 60000; };
+// Durasi ditulis lengkap supaya tidak terbaca sebagai meter.
+const mins = n => `${n} ${li() ? (Math.abs(n) === 1 ? 'minute' : 'minutes') : 'menit'}`;
+// Satuan imperial: ubah jarak pada teks; "m" tanpa "±" berarti menit dan dibiarkan.
+function units(text) {
+  if (typeof text !== 'string' || S.units !== 'imperial') return text;
+  return text.replace(/±\s?([\d.]+) ?km|([\d.]+) km/g, (_, a, b) => `${((a || b) / 1.609344).toFixed(1)} mi`).replace(/±\s?(\d+) ?m\b/g, (_, m) => `±${Math.round(m * 3.28084 / 10) * 10} ft`);
+}
 
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v);
-  e.append(...kids.filter(x => x != null));
+  if (typeof props.textContent === 'string') e.textContent = units(props.textContent);
+  e.append(...kids.filter(x => x != null).map(units));
   return e;
 }
 const btn = (label, onclick, extra = {}) => el('button', { type: 'button', textContent: label, onclick, ...extra });
@@ -118,6 +137,27 @@ function icon(name) {
 // Lencana berupa teks pendek; jalur MRT tetap memakai kode jalurnya.
 const badge = s => el('span', { className: 'badge', textContent: { walk: ['Jalan', 'Walk'], taxi: ['Taksi', 'Taxi'], bus: ['Bus', 'Bus'], visit: ['Kunjung', 'Visit'], wait: ['Tunggu', 'Wait'] }[s.kind]?.[li()] ?? s.badge, style: 'background:' + s.color });
 const msg = t => $('msg').textContent = t;
+
+let lockedAt = null;
+function lockPage() {
+  const open = !!document.querySelector('dialog[open]');
+  if (open === (lockedAt !== null)) return;
+  const body = document.body;
+  if (open) {
+    lockedAt = scrollY;
+    Object.assign(body.style, { position: 'fixed', top: `-${lockedAt}px`, left: '0', right: '0' });
+  } else {
+    Object.assign(body.style, { position: '', top: '', left: '', right: '' });
+    window.scrollTo(0, lockedAt);
+    lockedAt = null;
+  }
+}
+for (const name of ['showModal', 'close']) {
+  const original = HTMLDialogElement.prototype[name];
+  HTMLDialogElement.prototype[name] = function (...args) { original.apply(this, args); lockPage(); };
+}
+// Tutup lewat tombol Escape tidak lewat close() di atas.
+document.addEventListener('close', lockPage, true);
 
 // Nama yang bisa dikenali tanpa internet: saran, contoh, dan stasiun MRT.
 const known = new Map();
@@ -154,6 +194,9 @@ const has = p => S.places.some(x => norm(x.name) === norm(p.name));
 
 let sample = null, canSearch = false, busy = false;
 const inSG = p => p && p.lat > 1.15 && p.lat < 1.48 && p.lon > 103.6 && p.lon < 104.1;
+// Di dalam kota tujuan (±150 km), atau Singapura bila belum memilih kota.
+const inCity = (p, city) => city ? p && Math.hypot(p.lat - city.lat, (p.lon - city.lon) * Math.cos(city.lat * Math.PI / 180)) * 111 < 150 : inSG(p);
+const inArea = p => inCity(p, S.city);
 
 async function askClaude(prompt) {
   return sample.json(prompt, canSearch ? { webSearch: true } : {});
@@ -173,6 +216,7 @@ const ADDR = {
 };
 const addressOf = p => p.addr || ADDR[p.name] || '';
 function nearStation(p) {
+  if (S.city) return S.city.name;
   const d = s => Math.hypot((s.lat - p.lat) * 111320, (s.lon - p.lon) * 111290);
   const s = [...Engine.stations.values()].reduce((x, y) => d(y) < d(x) ? y : x);
   return `${t('near')} MRT ${s.name} (±${Math.round(d(s) / 10) * 10} m)`;
@@ -207,14 +251,15 @@ async function osm(path) {
 function osmAddress(hit) {
   const a = hit.address || {};
   const street = [a.house_number, a.road].filter(Boolean).join(' ');
-  const parts = [street, a.suburb || a.neighbourhood, a.postcode && 'Singapore ' + a.postcode].filter(Boolean);
+  const parts = [street, a.suburb || a.neighbourhood, a.postcode && `${a.city || a.town || a.country || ''} ${a.postcode}`.trim()].filter(Boolean);
   return parts.length ? parts.join(', ') : String(hit.display_name || '').split(',').slice(0, 3).join(',');
 }
 async function geocode(text) {
   // Coba nama lengkap, lalu tanpa embel-embel "by ..." atau keterangan dalam kurung.
   const tries = [...new Set([text, text.replace(/\s+by\s+.*$|\(.*?\)/gi, '').trim()])].filter(Boolean);
   for (const q of tries) {
-    const [hit] = await osm('search?limit=1&countrycodes=sg&q=' + encodeURIComponent(q));
+    const c = S.city, box = c ? `viewbox=${c.lon - 1},${c.lat + 1},${c.lon + 1},${c.lat - 1}&bounded=1` : 'countrycodes=sg';
+    const [hit] = await osm(`search?limit=1&${box}&q=${encodeURIComponent(q)}`);
     if (!hit) continue;
     const p = { name: text, lat: +hit.lat, lon: +hit.lon, min: 60,
       note: '', addr: osmAddress(hit) };
@@ -225,19 +270,19 @@ async function geocode(text) {
 
 async function resolve(text) {
   // "nama @lat,lon" atau tautan Google Maps lengkap (mengandung @lat,lon).
-  const at = text.match(/(?:[@=]|^|\s)(1\.\d{3,}),\s*(10[34]\.\d{3,})/);
+  const at = text.match(/(?:[@=]|^|\s)(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/);
   if (at) {
     const p = { name: text.slice(0, at.index).replace(/https?:\S*/, '').trim() || (li() ? 'Map point' : 'Titik di peta'), lat: +at[1], lon: +at[2], min: 60, note: '' };
-    if (!inSG(p)) return null;
+    if (!inArea(p)) return null;
     if (!sample) try { p.addr = osmAddress(await osm(`reverse?lat=${p.lat}&lon=${p.lon}`)); } catch { /* alamat opsional */ }
     return p;
   }
-  const hit = lookup(text);
+  const hit = !S.city && lookup(text);
   if (hit) return { ...hit };
   if (!sample) return geocode(text);
-  const r = await askClaude(`Find this place in Singapore: ${JSON.stringify(text)}. Reply with JSON only: {"found":true|false,"name":"","address":"street address with postcode","lat":0,"lon":0,"note":"at most 15 words in ${li() ? 'English' : 'Indonesian'}: street or mall and opening hours"}. If you are not reasonably sure where it is, found=false.`);
+  const r = await askClaude(`Find this place in ${S.city?.name || 'Singapore'}: ${JSON.stringify(text)}. Reply with JSON only: {"found":true|false,"name":"","address":"street address with postcode","lat":0,"lon":0,"note":"at most 15 words in ${li() ? 'English' : 'Indonesian'}: street or mall and opening hours"}. If you are not reasonably sure where it is, found=false.`);
   const p = r && r.found && { name: String(r.name || text), lat: Number(r.lat), lon: Number(r.lon), min: 60, addr: String(r.address || '').slice(0, 160), note: String(r.note || '').slice(0, 140) + (li() ? ' · check Maps' : ' · cek di Maps') };
-  return inSG(p) ? p : null;
+  return inArea(p) ? p : null;
 }
 
 function changed() {
@@ -287,7 +332,7 @@ function renderList() {
     return el('div', { className: 'place' },
       el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
         el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, tx(p.name) + (p.last ? ` · ${t('atEnd')}` : ''), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '' + hoursText(p) })),
-        el('span', { className: 'mut', textContent: i < fixed ? t('visitedMark') : arranging ? '' : `${p.min} m` })),
+        el('span', { className: 'mut', textContent: i < fixed ? t('visitedMark') : arranging ? '' : mins(p.min) })),
       arranging && i >= fixed ? el('div', { className: 'arrows' },
         btn('↑', () => move(i, -1), { 'aria-label': t('up'), disabled: i === fixed }),
         btn('↓', () => move(i, 1), { 'aria-label': t('down'), disabled: i === S.places.length - 1 })) : null,
@@ -310,10 +355,10 @@ function renderList() {
     S.places = []; delete S.backup; changed(); msg('');
   }, { className: 'ghost red', disabled: busy })));
   if (S.places.length > 2) $('list').append(el('p', { className: 'mut', textContent: t('firstHint') }));
-  if (S.places.length > 1) $('list').prepend(btn(t(arranging ? 'arranged' : 'arrange'), () => { arranging = !arranging; renderList(); }, { className: 'swap' + (arranging ? ' sel' : '') }));
+  if (S.places.length > 1 && !S.city) $('list').prepend(btn(t(arranging ? 'arranged' : 'arrange'), () => { arranging = !arranging; renderList(); }, { className: 'swap' + (arranging ? ' sel' : '') }));
   const banner = typeof orderBanner === 'function' ? orderBanner() : null;
   if (banner) $('list').prepend(banner);
-  if (S.places.length > 1) $('list').prepend(el('p', { className: 'mut', textContent: `${t('direction')}: ${Engine.areas(route()).join(' → ')}` }));
+  if (S.places.length > 1 && !S.city) $('list').prepend(el('p', { className: 'mut', textContent: `${t('direction')}: ${Engine.areas(route()).join(' → ')}` }));
   $('opt').disabled = S.places.length < 3;
   $('make').disabled = route().length < 2;
 }
@@ -342,13 +387,13 @@ function limitWarning(index) {
   if (!S.limit || !S.steps.length) return null;
   const over = Math.ceil((S.steps.at(-1).end - S.limit) / MIN);
   if (over <= 0) return null;
-  return el('div', {}, el('p', { className: 'warn', textContent: `${t('over')} ${hm(S.limit)}: +${over} m` }),
+  return el('div', {}, el('p', { className: 'warn', textContent: `${t('over')} ${hm(S.limit)}: +${mins(over)}` }),
     btn(t('fit'), () => { Engine.catchUp(S.steps, index, S.limit); save(); render(); msg(''); }),
     el('p', { className: 'mut', textContent: t('dropOne') }));
 }
 
 function renderSuggestions() {
-  $('sug').replaceChildren(...CITY.suggestions.map(g => el('div', {},
+  $('sug').replaceChildren(...(S.city ? [] : CITY.suggestions).map(g => el('div', {},
     el('h2', { textContent: tx(g.category) }),
     el('div', { className: 'wrap' }, ...g.places.map(p => {
       const has = S.places.some(x => x.name === p.name);
@@ -386,10 +431,12 @@ function liveCard() {
     el('div', { className: 'big', textContent: tx(s.title) }),
     el('div', { className: 'mut', textContent: tx(s.detail) }),
     warning(s),
+    typeof timetable === 'function' ? timetable(s, S.index) : null,
     el('div', { className: 'bar' }, el('i', { id: 'fill', style: 'background:' + s.color })),
     el('div', { className: 'row' }, el('b', { id: 'left', className: 'grow' }),
-      el('span', { textContent: late > 1 ? `${t('late')} ${late} m` : t('ontime'), style: 'color:' + (late > 1 ? '#ffae57' : '#6fd08c') })),
+      el('span', { textContent: late > 1 ? `${t('late')} ${mins(late)}` : t('ontime'), style: 'color:' + (late > 1 ? '#ffae57' : '#6fd08c') })),
     btn(typeof advanceLabel === 'function' ? advanceLabel() : t('advance'), () => {
+      if (typeof record === 'function') record(s);
       if (!next) { S.running = false; } else { Engine.schedule(S.steps, S.index + 1, Date.now()); S.index++; }
       save(); render();
     }, { className: 'pri' }),
@@ -398,7 +445,7 @@ function liveCard() {
       typeof editPlaces === 'function' ? btn(t('edit'), editPlaces) : null,
       typeof hereButton === 'function' ? hereButton() : null,
       typeof gpsBox === 'function' ? gpsBox() : null,
-      btn('+10 m', () => { s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
+      btn(`+${mins(10)}`, () => { s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
       btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
       late > 1 ? btn(t('catchUp'), () => { Engine.catchUp(S.steps, S.index, S.steps.at(-1).planned); save(); render(); }) : null,
       btn(t('stop'), () => { S.running = false; save(); render(); }, { className: 'danger' })].filter(Boolean)),
@@ -415,7 +462,11 @@ function tick() {
   if (!S.running || !$('left')) return;
   const s = S.steps[S.index], left = s.end - Date.now();
   const sec = Math.max(0, Math.round(left / 1000));
-  $('left').textContent = left > 0 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} ${t('remaining')}` : t('timeUp');
+  // Lewat waktu: hitung maju supaya kelihatan sudah kelebihan berapa lama.
+  const over = Math.max(0, Math.floor(-left / 1000)), span = left > 0 ? sec : over;
+  const clock = [Math.floor(span / 3600), Math.floor(span / 60) % 60, span % 60].filter((n, i) => i || n).map((n, i) => i ? String(n).padStart(2, '0') : n).join(':');
+  $('left').textContent = left > 0 ? `${clock} ${t('remaining')}` : `+${clock} ${t('overTime')}`;
+  $('left').style.color = left > 0 ? '' : '#ffae57';
   $('fill').style.width = Math.min(100, Math.max(0, (Date.now() - s.start) / (s.end - s.start) * 100)) + '%';
 }
 
@@ -435,8 +486,9 @@ function render() {
   $('steps').replaceChildren(...S.steps.map((s, i) => el('div', { className: ['step', s.kind, S.running && i < S.index ? 'done' : '', S.running && i === S.index ? 'now' : ''].join(' ') },
     el('time', { textContent: hm(s.start) }), el('span', { className: 'dot', style: 'background:' + s.color }),
     el('div', { className: 'body' }, el('b', { textContent: tx(s.title) }),
-      el('div', { className: 'mut', textContent: s.kind === 'visit' ? `${s.minutes} m` : `${tx(s.detail)} · ${s.minutes} m` }),
+      el('div', { className: 'mut', textContent: s.kind === 'visit' ? mins(s.minutes) : `${tx(s.detail)} · ${mins(s.minutes)}` }),
       warning(s),
+      typeof timetable === 'function' ? timetable(s, i) : null,
       typeof visitButtons === 'function' ? visitButtons(s, i) : null,
       typeof modeButton === 'function' && s.key && s.key !== S.steps[i - 1]?.key ? el('div', { className: 'wrap' }, mapButton(i), modeButton(i) || '') : null))));
   // Ketuk langkah perjalanan untuk membuka rutenya.
@@ -450,6 +502,8 @@ function render() {
     [...$('steps').children].forEach((node, i) => { node.hidden = !showPast && i < S.index; });
     $('steps').prepend(btn(`${showPast ? '▾' : '▸'} ${S.index} ${t('showPast')}`, () => { showPast = !showPast; render(); }, { className: 'past' }));
   }
+  if (typeof dayBar === 'function') { dayBar(); mealCard(); }
+  if (typeof Live !== 'undefined' && S.steps.length) setTimeout(Live.refine, 0);
   if (!S.steps.length) $('steps').append(el('div', { className: 'empty' }, el('span', { className: 'mut', textContent: t('noPlan') })));
 }
 
@@ -493,8 +547,8 @@ $('opt').onclick = () => {
   changed();
 };
 $('make').onclick = () => {
-  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
-  const at = time => Date.parse(`${day}T${time}:00+08:00`);
+  if (typeof Live !== 'undefined') Live.retry();
+    const at = atTime;
   S.steps = Engine.plan(route().map(withHours), at(S.start), S.prefs, S.via);
   // Batas sebelum jam mulai berarti lewat tengah malam.
   S.limit = S.max ? at(S.max) + (S.max <= S.start ? 864e5 : 0) : 0;
@@ -522,7 +576,8 @@ $('ask').onclick = async () => {
 
 // Share: itinerary dikodekan ke teks (base64url), tanpa server. Penerima menghitung rute yang sama.
 function encode() {
-  const json = JSON.stringify({ v: 2, s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close, p.io]) });
+  const c = S.city;
+  const json = JSON.stringify({ v: 2, c: c && [c.name, c.lat, c.lon, c.cc, c.tz], s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close, p.io]) });
   const bin = String.fromCharCode(...new TextEncoder().encode(json));
   return 'i-' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -538,12 +593,14 @@ function decode(text) {
       addr: String(addr || '').slice(0, 160),
       name: String(name).slice(0, 120), lat: Number(lat), lon: Number(lon),
       min: Math.min(480, Math.max(0, Number(min) || 0)), note: String(note || '').slice(0, 300) }));
-    if (d.v !== 2 || !places.length || !places.every(inSG)) return null;
+    const c = Array.isArray(d.c) ? { name: String(d.c[0]).slice(0, 80), lat: +d.c[1], lon: +d.c[2], cc: String(d.c[3]).slice(0, 2), tz: String(d.c[4]).slice(0, 40) } : null;
+    if (c) new Intl.DateTimeFormat('en', { timeZone: c.tz });
+    if (d.v !== 2 || !places.length || !places.every(p => inCity(p, c))) return null;
     const time = v => /^\d\d:\d\d$/.test(v) ? v : '';
     const hotel = d.h ? { name: String(d.h[0]).slice(0, 120), lat: Number(d.h[1]), lon: Number(d.h[2]), addr: String(d.h[3] || '').slice(0, 160) } : null;
-    if (hotel && !inSG(hotel)) return null;
+    if (hotel && !inCity(hotel, c)) return null;
     const prefs = Object.fromEntries(['mrt', 'bus', 'walk', 'taxi'].map(m => [m, ['prefer', 'ok', 'avoid'].includes(d.f?.[m]) ? d.f[m] : 'ok']));
-    return { places, prefs, hotel, fromHotel: !!d.a, toHotel: !!d.b, start: time(d.s) || '09:00', max: time(d.x) };
+    return { city: c, places, prefs, hotel, fromHotel: !!d.a, toHotel: !!d.b, start: time(d.s) || '09:00', max: time(d.x) };
   } catch { return null; }
 }
 let pending = null;
@@ -555,7 +612,7 @@ function showIncoming() {
     el('p', { className: 'mut', textContent: pending.places.map(p => tx(p.name)).join(' → ') }),
     el('div', { className: 'wrap' },
       btn(t('accept'), () => {
-        Object.assign(S, pending); pending = null; showIncoming(); $('make').onclick();
+        Object.assign(S, pending, { trip: null }); applyModeNames(); pending = null; showIncoming(); $('make').onclick();
       }, { className: 'pri' }),
       btn(t('ignore'), () => { pending = null; showIncoming(); })));
 }

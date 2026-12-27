@@ -4,15 +4,14 @@ const shareLink = () => (location.protocol.startsWith('http') && !window.claude 
 
 // Baris tabel: tiap tempat berikut cara menuju ke sana.
 function tableRows() {
-  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
-  const steps = S.steps.length ? S.steps : Engine.plan(route().map(withHours), Date.parse(`${day}T${S.start}:00+08:00`), S.prefs, S.via);
+    const steps = S.steps.length ? S.steps : Engine.plan(route().map(withHours), atTime(S.start), S.prefs, S.via);
   const places = [...route(), ...(S.here ? [S.here] : [])];
   const rows = [];
   let way = [], from = steps[0]?.start;
   for (const s of steps) {
     if (s.kind !== 'visit') { if (s.kind !== 'wait') way.push(s); continue; }
     const p = places.find(x => String(x.name) === String(s.title));
-    rows.push({ time: `${hm(s.start)}-${hm(s.start + s.minutes * MIN)}`, name: tx(s.title), sub: p ? whereIs(p) : '', way: way.map(x => tx(x.title)).join('; '), dur: `${s.minutes} m`, p });
+    rows.push({ time: `${hm(s.start)}-${hm(s.start + s.minutes * MIN)}`, name: tx(s.title), sub: p ? whereIs(p) : '', way: way.map(x => tx(x.title)).join('; '), dur: mins(s.minutes), p });
     way = [];
   }
   // Perjalanan terakhir tanpa kunjungan = pulang.

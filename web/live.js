@@ -1,0 +1,188 @@
+// Data online untuk semua kota: rute transit (Transitous), tempat dan restoran (OpenStreetMap).
+// Data bawaan Singapura hanya dipakai bila layanan online gagal.
+Object.assign(TEXT, {
+  loadRoute: ['Menghitung rute', 'Working out your route'], loadPlace: ['Mencari tempat', 'Finding places'], loadCity: ['Menyiapkan kota', 'Preparing the city'],
+  times: ['Jadwal', 'Departures'], checkTimes: ['Cek jadwal', 'Check times'], noTimes: ['Tidak ada keberangkatan lagi di data ini.', 'No more departures in this data.'],
+  estLeg: ['perkiraan, rute online belum tersedia', 'estimate, live route not available'],
+});
+
+const Live = (() => {
+  const API = 'https://api.transitous.org/api/v6/plan';
+  const LEGS = 'searah-legs';
+  const cache = new Map();
+  try { if (S.offline) for (const [k, v] of JSON.parse(localStorage.getItem(LEGS) || '[]')) cache.set(k, v); } catch {}
+  const failed = new Set();
+  const persist = () => { try { S.offline ? localStorage.setItem(LEGS, JSON.stringify([...cache].slice(-150))) : localStorage.removeItem(LEGS); } catch {} };
+
+  const km = (a, b) => Math.hypot((b.lon - a.lon) * 111.32 * Math.cos(a.lat * Math.PI / 180), (b.lat - a.lat) * 111.32);
+  const walkM = (a, b) => Math.round(km(a, b) * 1300 / 10) * 10;
+  const point = p => ({ lat: +(+p.lat).toFixed(5), lon: +(+p.lon).toFixed(5), name: String(p.name ?? '') });
+  const RAIL = ['RAIL', 'SUBWAY', 'TRAM', 'SUBURBAN', 'REGIONAL_RAIL', 'REGIONAL_FAST_RAIL', 'LONG_DISTANCE', 'HIGHSPEED_RAIL', 'NIGHT_RAIL', 'METRO', 'FUNICULAR', 'CABLE_CAR', 'AERIAL_LIFT'];
+  const keyOf = (a, b, prefs, mode) => [a.lat.toFixed(4), a.lon.toFixed(4), b.lat.toFixed(4), b.lon.toFixed(4), mode || ['mrt', 'bus', 'walk', 'taxi'].map(m => prefs[m][0]).join('')].join();
+
+  const walkStep = (title, m, extra = ['', '']) => ({ kind: 'walk', mode: 'walk', m, title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '', color: '#5B6B7F', minutes: Math.max(1, Math.ceil(m / 70)) });
+  const onFoot = (a, b) => walkStep([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(a, b));
+  const taxi = (a, b) => {
+    const d = km(a, b) * 1.35;
+    return { kind: 'taxi', mode: 'taxi', m: Math.round(d * 1000), title: [`Taksi ke ${b.name}`, `Taxi to ${b.name}`], detail: [`±${d.toFixed(1)} km · perkiraan`, `±${d.toFixed(1)} km · estimate`], badge: '', color: '#C2620C', minutes: Math.ceil(6 + d / 0.4) };
+  };
+  // Perkiraan selagi rute online belum ada: dekat jalan kaki, jauh angkutan umum.
+  function guess(a, b, prefs, mode) {
+    const w = walkM(a, b), d = km(a, b);
+    if (mode === 'walk' || (!mode && (w <= 700 || (prefs.walk === 'prefer' && w <= 1800)))) return [onFoot(a, b)];
+    if (mode === 'taxi' || (!mode && prefs.taxi === 'prefer')) return [taxi(a, b)];
+    return [{ kind: 'bus', mode: mode || 'transit', m: Math.round(d * 1300), title: [`Angkutan umum ke ${b.name}`, `Public transport to ${b.name}`], detail: [`±${(d * 1.3).toFixed(1)} km`, `±${(d * 1.3).toFixed(1)} km`], badge: '', color: '#5B6B7F', minutes: Math.ceil(8 + d * 3) }];
+  }
+
+  const exitNear = (stopName, p) => {
+    if (S.city) return null;
+    const s = [...Engine.stations.values()].find(x => String(stopName).toUpperCase().includes(x.name.toUpperCase()));
+    return s && s.exits.map(([l, lat, lon]) => [l, km({ lat, lon }, p)]).sort((x, y) => x[1] - y[1])[0]?.[0];
+  };
+  // Ubah satu itinerary Transitous menjadi langkah-langkah aplikasi.
+  // Jam berangkat jalur yang sama dari halte yang sama, dikumpulkan dari semua pilihan rute.
+  const lineOf = l => l.displayName || l.routeShortName || l.routeLongName || '';
+  const departures = (all, leg) => [...new Set(all.flatMap(i => i.legs || []).filter(l => l.mode === leg.mode && lineOf(l) === lineOf(leg) && l.from.name === leg.from.name).map(l => Date.parse(l.startTime)).filter(Boolean))].sort((x, y) => x - y);
+  function toSteps(it, a, b, all = [it]) {
+    const legs = it.legs || [], out = [];
+    legs.forEach((l, i) => {
+      const m = Math.round(l.distance || walkM(l.from, l.to)), minutes = Math.max(1, Math.ceil(l.duration / 60));
+      if (l.mode === 'WALK') {
+        if (minutes < 2 && legs.length > 1) return;
+        const next = legs[i + 1], prev = legs[i - 1];
+        const enter = next && exitNear(next.from.name, a), exit = !next && prev && exitNear(prev.to.name, b);
+        const title = next ? [`Jalan ke ${next.from.name}`, `Walk to ${next.from.name}`] : [exit ? `Keluar Exit ${exit} → ${b.name}` : `Jalan ke ${b.name}`, exit ? `Take Exit ${exit} → ${b.name}` : `Walk to ${b.name}`];
+        out.push({ ...walkStep(title, Math.round(m / 10) * 10, enter ? [` · masuk Exit ${enter}`, ` · enter via Exit ${enter}`] : ['', '']), minutes });
+        return;
+      }
+      const mode = l.mode === 'BUS' || l.mode === 'COACH' ? 'bus' : l.mode === 'FERRY' ? 'ferry' : l.mode === 'AIRPLANE' ? 'plane' : 'train';
+      const line = lineOf(l);
+      const word = { bus: ['Bus', 'Bus'], ferry: ['Ferry', 'Ferry'], plane: ['Penerbangan', 'Flight'], train: ['Kereta', 'Train'] }[mode];
+      const stops = (l.intermediateStops?.length || 0) + 1, track = l.from.track ? [` · peron ${l.from.track}`, ` · platform ${l.from.track}`] : ['', ''];
+      out.push({ kind: mode === 'bus' ? 'bus' : 'ride', mode, m, dep: departures(all, l), badge: line.slice(0, 8), color: /^[0-9a-f]{6}$/i.test(l.routeColor || '') ? '#' + l.routeColor : '#2563EB', minutes,
+        title: [`${word[0]} ${line} → turun ${l.to.name}`, `${word[1]} ${line} → alight at ${l.to.name}`],
+        detail: ['id', 'en'].map((lang, k) => [`${k ? 'From' : 'Dari'} ${l.from.name}`, l.headsign && `${k ? 'towards' : 'arah'} ${l.headsign}`, `${stops} ${k ? 'stops' : 'pemberhentian'}`].filter(Boolean).join(' · ') + track[k]) });
+    });
+    // Waktu tunggu di halte ikut dihitung pada langkah naik pertama.
+    const spare = Math.round(it.duration / 60) - out.reduce((n, s) => n + s.minutes, 0);
+    const ride = out.find(s => s.mode !== 'walk');
+    if (ride && spare > 0) ride.minutes += Math.min(spare, 30);
+    return out.length ? out : [onFoot(a, b)];
+  }
+
+  async function ask(job, transit) {
+    const q = new URLSearchParams({ fromPlace: `${job.a.lat},${job.a.lon}`, toPlace: `${job.b.lat},${job.b.lon}`, time: new Date(job.at).toISOString(), transitModes: transit.join(','), numItineraries: '6' });
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+    try {
+      const res = await fetch(`${API}?${q}`, { signal: stop.signal });
+      if (!res.ok) throw new Error('route ' + res.status);
+      return (await res.json()).itineraries || [];
+    } finally { clearTimeout(timer); }
+  }
+  async function fetchLeg(job) {
+    const { a, b, prefs, mode, at, key } = job;
+    if (mode === 'walk' || (!mode && walkM(a, b) <= 700)) { cache.set(key, [onFoot(a, b)]); return; }
+    if (mode === 'taxi') { cache.set(key, [taxi(a, b)]); return; }
+    const want = mode ? [mode] : ['mrt', 'bus'].filter(m => prefs[m] !== 'avoid');
+    const transit = want.length === 2 ? ['TRANSIT'] : want[0] === 'mrt' ? [...RAIL, 'FERRY'] : want[0] === 'bus' ? ['BUS', 'COACH', 'FERRY'] : [];
+    if (!transit.length) { cache.set(key, [prefs.taxi !== 'avoid' ? taxi(a, b) : onFoot(a, b)]); return; }
+    const all = await ask(job, transit);
+    const best = all.filter(i => i.legs?.some(l => l.mode !== 'WALK')).sort((x, y) => Date.parse(x.endTime) - Date.parse(y.endTime))[0];
+    const walk = walkM(a, b) / 70;
+    if (best && (prefs.walk === 'avoid' || best.duration / 60 < walk || walk > 45)) cache.set(key, toSteps(best, a, b, all));
+    else if (walk <= 30) cache.set(key, [onFoot(a, b)]);
+    else failed.add(key);
+  }
+  // Cek ulang jam berangkat mulai sekarang, tanpa mengubah jadwal.
+  async function refresh(i) {
+    const step = S.steps[i], job = step.req;
+    loading(TEXT.loadRoute[li()]);
+    try {
+      const all = await ask({ ...job, at: Math.max(Date.now(), step.start - 5 * 60000) }, ['TRANSIT']);
+      const same = all.flatMap(it => toSteps(it, job.a, job.b, all)).find(s => String(s.title) === String(step.title));
+      step.dep = same?.dep || []; step.checked = true; save();
+    } catch { msg(TEXT.netFail[li()]); }
+    loading(null); render();
+  }
+
+  const want = (a, b, prefs, mode) => ({ a: point(a), b: point(b), prefs: { ...prefs }, mode, key: keyOf(point(a), point(b), prefs, mode) });
+  // Dipanggil Engine: langkah untuk satu ruas. Yang belum diambil ditandai agar bisa disusulkan.
+  function travel(a, b, prefs, mode) {
+    const job = want(a, b, prefs, mode), found = cache.get(job.key);
+    const dest = { lat: b.lat, lon: b.lon };
+    if (found) return found.map(s => ({ ...s, dest, ...(s.dep && { req: job }) }));
+    // Cadangan: data bawaan Singapura.
+    if (!S.city && failed.has(job.key)) return null;
+    const steps = guess(job.a, job.b, prefs, mode);
+    if (failed.has(job.key)) { steps[0].alt = [TEXT.estLeg[0], TEXT.estLeg[1]]; return steps.map(s => ({ ...s, dest })); }
+    return steps.map(s => ({ ...s, dest, job }));
+  }
+  const options = (a, b, prefs) => ['mrt', 'bus', 'walk', 'taxi'].map(mode => ({ mode, steps: travel(a, b, prefs, mode) })).filter(o => o.steps);
+  const estimate = (a, b, prefs) => { const s = guess(a, b, prefs); return { kind: s[0].kind, minutes: s[0].minutes }; };
+
+  // Ambil ruas yang masih perkiraan, lalu pasang ke jadwal yang sedang tampil.
+  let working = false;
+  async function refine() {
+    if (working || window.claude) return;
+    const jobs = new Map();
+    S.steps.forEach((s, i) => { if (s.job && !(S.running && i < S.index) && !jobs.has(s.key)) jobs.set(s.key, { ...s.job, at: Math.max(s.start || Date.now(), Date.now()) }); });
+    if (!jobs.size) return;
+    working = true;
+    let n = 0, down = false;
+    for (const [legKey, job] of jobs) {
+      loading(TEXT.loadRoute[li()], ++n, jobs.size);
+      try { if (!down && !cache.has(job.key)) await fetchLeg(job); } catch { down = true; }
+      if (down) failed.add(job.key);
+      const from = S.steps.findIndex(s => s.key === legKey && s.job);
+      if (from < 0 || (S.running && from < S.index)) continue;
+      const fresh = travel(job.a, job.b, job.prefs, job.mode);
+      const steps = fresh || Engine.localTravel(job.a, job.b, job.prefs, job.mode);
+      const at = Engine.swapLeg(S.steps, legKey, steps.map(({ job: _, ...s }) => s), S.steps[from].start);
+      if (S.running && at === S.index) Engine.schedule(S.steps, S.index, Math.min(Date.now(), S.steps[at].start));
+    }
+    persist(); save();
+    working = false; loading(null);
+    render();
+  }
+
+  // Tempat menarik dan restoran dari OpenStreetMap.
+  async function overpass(query) {
+    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: `[out:json][timeout:25];(${query});out center 150;` }) });
+    if (!res.ok) throw new Error('places ' + res.status);
+    return (await res.json()).elements.map(e => ({ tags: e.tags || {}, lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon })).filter(e => e.lat && e.tags.name);
+  }
+  const address = tags => [[tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' '), tags['addr:city']].filter(Boolean).join(', ');
+  async function sights(at) {
+    const near = `(around:8000,${at.lat},${at.lon})`;
+    const found = await overpass(`nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|aquarium|theme_park)$"]["wikidata"]${near};nwr["leisure"~"^(park|garden)$"]["wikidata"]${near};nwr["historic"]["wikipedia"]${near};`);
+    const seen = new Set();
+    return found.sort((a, b) => Object.keys(b.tags).length - Object.keys(a.tags).length).filter(e => !seen.has(e.tags.name) && seen.add(e.tags.name)).slice(0, 40).map(e => ({
+      name: e.tags['name:en'] || e.tags.name, lat: e.lat, lon: e.lon, min: 75, note: '', addr: address(e.tags),
+      io: /museum|gallery|aquarium/.test(e.tags.tourism || '') ? 'in' : /park|garden/.test(e.tags.leisure || '') || /viewpoint|zoo|theme/.test(e.tags.tourism || '') ? 'out' : 'mix',
+    }));
+  }
+  async function food(at, halal) {
+    const near = r => `(around:${r},${at.lat},${at.lon})`;
+    const found = await overpass(halal ? `nwr["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]["diet:halal"~"^(yes|only)$"]${near(2500)};` : `nwr["amenity"~"^(restaurant|cafe|food_court)$"]${near(600)};`);
+    return found.map(e => ({ name: e.tags.name, lat: e.lat, lon: e.lon, min: 45, note: '', addr: address(e.tags), io: 'in', food: true, halal: e.tags['diet:halal'] || '', hours: e.tags.opening_hours || '', d: km(at, e) }))
+      .sort((a, b) => a.d - b.d).slice(0, 12);
+  }
+
+  function clear() { cache.clear(); failed.clear(); persist(); }
+  return { refresh, travel, options, estimate, refine, sights, food, clear, persist, retry: () => failed.clear(), cache };
+})();
+
+// Layar tunggu: garis rute bergerak.
+function loading(text, n, total) {
+  const box = $('loading');
+  box.hidden = !text;
+  if (text) $('loadText').textContent = total > 1 ? `${text} ${n}/${total}` : text;
+}
+
+// Baris jadwal keberangkatan untuk satu langkah naik kendaraan.
+function timetable(s, i) {
+  if (!s.req) return null;
+  const next = (s.dep || []).filter(at => at >= s.start - 60000).slice(0, 4);
+  return el('div', { className: 'times' }, next.length ? el('span', { textContent: `${t('times')}: ${next.map(hm).join(' · ')}` }) : s.checked ? el('span', { textContent: t('noTimes') }) : null,
+    btn(t('checkTimes'), () => Live.refresh(i), { className: 'swap' }));
+}

@@ -17,7 +17,7 @@ async function loadWeather() {
   if (window.claude || document.hidden || Date.now() - wxAt < 10 * MIN) return;
   wxAt = Date.now();
   // Lokasi dibulatkan ±1 km; cukup untuk cuaca.
-  const p = S.places[0] || S.hotel || { lat: 1.29, lon: 103.85 };
+  const p = S.places[0] || S.hotel || S.city || { lat: 1.29, lon: 103.85 };
   try {
     const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)}&longitude=${p.lon.toFixed(2)}&current=temperature_2m,precipitation,weather_code&hourly=precipitation_probability&forecast_hours=4&timezone=Asia%2FSingapore`);
     if (!res.ok) throw new Error(res.status);
@@ -42,7 +42,7 @@ function applyOpen(start, list) {
   changed();
   if (had && route().length > 1) $('make').onclick();
 }
-const clockNow = () => Math.floor(Date.now() / MIN + 480) % 1440;
+const clockNow = () => Engine.clockMin(Date.now());
 function weatherBar() {
   const box = $('weather');
   const rain = S.rain || wx?.now, soon = !rain && wx?.chance >= 60;

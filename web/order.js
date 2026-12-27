@@ -49,8 +49,7 @@ function setOrder(mode) {
 // Waktu tempuh, jarak, dan jumlah tempat yang sudah tutup untuk satu urutan.
 function measure(list, origin, end) {
   const stops = [...(origin ? [{ ...origin, min: 0 }] : []), ...list, ...(end ? [end] : [])];
-  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
-  const from = S.running ? Date.now() : Date.parse(`${day}T${S.start}:00+08:00`);
+    const from = S.running ? Date.now() : atTime(S.start);
   const steps = Engine.plan(stops.map(withHours), from, S.prefs, S.via);
   return {
     minutes: steps.filter(s => s.kind !== 'visit' && s.kind !== 'wait').reduce((n, s) => n + s.minutes, 0),
@@ -104,7 +103,7 @@ function optimiseNow() {
   // Sedang di jalan: pakai GPS kalau bisa.
   navigator.geolocation.getCurrentPosition(pos => {
     const here = { name: 'Lokasiku', lat: pos.coords.latitude, lon: pos.coords.longitude, min: 0, note: '' };
-    if (!inSG(here) || pos.coords.accuracy > 300) return fromPlan();
+    if (!inArea(here) || pos.coords.accuracy > 300) return fromPlan();
     const { list, start } = bestOrder(here);
     S.places = [...S.places.slice(0, start), ...list];
     routeFromHere({ name: here.name, lat: here.lat, lon: here.lon });
@@ -113,6 +112,7 @@ function optimiseNow() {
 }
 // Lompat ke satu tujuan bila lupa menekan lanjut: jam sesudahnya dihitung dari sekarang.
 function jumpTo(i) {
+  if (S.running && i > S.index && typeof record === 'function') record(S.steps[S.index]);
   delete S.steps[i].warned;
   Engine.schedule(S.steps, i, Date.now());
   S.index = i; S.running = true; save(); render(); scrollTo(0, 0);
@@ -126,7 +126,7 @@ function visitButtons(step, i) {
 function orderBanner() {
   const c = orderCheck();
   if (!c) return null;
-  const why = [c.minutes >= 10 ? `+${c.minutes} m ${t('longer')}` : null, c.km >= 1.5 ? `+${c.km.toFixed(1)} km ${t('farther')}` : null, c.closed > 0 ? t('closedMore') : null].filter(Boolean).join(' · ');
+  const why = [c.minutes >= 10 ? `+${mins(c.minutes)} ${t('longer')}` : null, c.km >= 1.5 ? `+${c.km.toFixed(1)} km ${t('farther')}` : null, c.closed > 0 ? t('closedMore') : null].filter(Boolean).join(' · ');
   return el('div', { className: 'order-warn' }, el('div', { className: 'warn', textContent: `${t('notBest')}: ${why}` }), btn(t('useBest'), () => $('opt').click(), { className: 'swap' }));
 }
 render();
