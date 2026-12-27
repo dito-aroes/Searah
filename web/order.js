@@ -55,14 +55,14 @@ function removeButton(step) {
   const { places, start } = openPlaces();
   const place = places.find(p => String(p.name) === String(step.title));
   if (!place) return null;
-  return btn(`🗑️ ${t('remove')}`, e => {
+  return btn(`${t('remove')}`, e => {
     const b = e.currentTarget;
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = t('sureRemove'); return; }
     keepOriginal();
     const y = scrollY;
     applyOpen(start, places.filter(p => p !== place));
     scrollTo(0, y);
-  }, { className: 'swap drop' });
+  }, { className: 'swap drop danger' });
 }
 // Susun ulang semua tempat yang belum dikunjungi, mulai dari posisi sekarang.
 function optimiseNow() {
@@ -87,10 +87,22 @@ function optimiseNow() {
     done();
   }, fromPlan, { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 });
 }
+// Lompat ke satu tujuan bila lupa menekan lanjut: jam sesudahnya dihitung dari sekarang.
+function jumpTo(i) {
+  delete S.steps[i].warned;
+  Engine.schedule(S.steps, i, Date.now());
+  S.index = i; S.running = true; save(); render(); scrollTo(0, 0);
+}
+function visitButtons(step, i) {
+  if (step.kind !== 'visit') return null;
+  const here = S.running && i === S.index ? null : btn(t('imHere'), () => jumpTo(i), { className: 'swap go' });
+  const drop = removeButton(step);
+  return here || drop ? el('div', { className: 'wrap' }, ...[here, drop].filter(Boolean)) : null;
+}
 function orderBanner() {
   const c = orderCheck();
   if (!c) return null;
   const why = [c.minutes >= 10 ? `+${c.minutes} m ${t('longer')}` : null, c.km >= 1.5 ? `+${c.km.toFixed(1)} km ${t('farther')}` : null, c.closed > 0 ? t('closedMore') : null].filter(Boolean).join(' · ');
-  return el('div', { className: 'order-warn' }, el('div', { className: 'warn', textContent: `⚠️ ${t('notBest')}: ${why}` }), btn(t('useBest'), () => $('opt').click(), { className: 'swap' }));
+  return el('div', { className: 'order-warn' }, el('div', { className: 'warn', textContent: `${t('notBest')}: ${why}` }), btn(t('useBest'), () => $('opt').click(), { className: 'swap' }));
 }
 render();

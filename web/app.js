@@ -8,14 +8,15 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
 let arranging = false, showPast = false;
 const TEXT = {
-  pdf: ['📄 Export PDF (tabel)', '📄 Export PDF (table)'], colTime: ['Jam', 'Time'], colPlace: ['Tempat', 'Place'], colWay: ['Cara ke sana', 'How to get there'], colDur: ['Lama', 'Stay'],
+  bestAt: ['terbaik', 'best'], atEnd: ['di akhir', 'last'], imHere: ['Saya di sini', "I'm here"],
+  pdf: ['Export PDF (tabel)', 'Export PDF (table)'], colTime: ['Jam', 'Time'], colPlace: ['Tempat', 'Place'], colWay: ['Cara ke sana', 'How to get there'], colDur: ['Lama', 'Stay'],
   openLink: ['Buka itinerary ini di Searah >', 'Open this itinerary in Searah >'],
-  optimise: ['✨ Optimalkan rute', '✨ Optimise route'], optimised: ['Urutan baru', 'New order'],
+  optimise: ['Optimalkan rute', 'Optimise route'], optimised: ['Urutan baru', 'New order'],
   sureRemove: ['Yakin hapus?', 'Remove it?'],
   notBest: ['Urutan ini belum optimal', 'This order is not optimal'], longer: ['lebih lama di jalan', 'more travel time'], farther: ['lebih jauh', 'farther'],
   closedMore: ['ada tempat yang sudah tutup saat kamu tiba', 'some places will be closed when you arrive'], useBest: ['Pakai urutan optimal', 'Use the best order'],
-  showPast: ['langkah sudah lewat', 'past steps'], visitedMark: ['✓ sudah dikunjungi', '✓ visited'],
-  arrange: ['⇅ Atur urutan', '⇅ Rearrange'], arranged: ['✓ Selesai mengatur', '✓ Done rearranging'],
+  showPast: ['langkah sudah lewat', 'past steps'], visitedMark: ['sudah dikunjungi', 'visited'],
+  arrange: ['Atur urutan', 'Rearrange'], arranged: ['Selesai mengatur', 'Done rearranging'],
   plan: ['Rencana', 'Plan'], go: ['Jalan', 'Go'], startAt: ['Mulai', 'Start'], transport: ['Transportasi', 'Transport'],
   walk: ['Jalan kaki', 'Walking'], taxi: ['Taksi / Grab', 'Taxi / Grab'], fastest: ['Tercepat (umum)', 'Fastest (public)'],
   itin: ['Itinerary (baris pertama = titik awal)', 'Itinerary (first row = starting point)'],
@@ -37,10 +38,10 @@ const TEXT = {
   maps: ['Buka di Google Maps ↗', 'Open in Google Maps ↗'], remaining: ['lagi', 'left'],
   timeUp: ['Waktunya habis, ketuk Lanjut', 'Time is up, tap Next'],
   noPlan: ['Belum ada jadwal. Isi itinerary di tab Rencana lalu ketuk Buat jadwal.', 'No schedule yet. Fill in the Plan tab, then tap Build schedule.'],
-  searching: ['Mencari', 'Searching for'], notFound: ['Tidak ketemu', 'Not found'], added: ['Ditambahkan.', 'Added.'], addOne: ['+ Tambah', '+ Add'], addedOne: ['✓ Ditambahkan', '✓ Added'],
+  searching: ['Mencari', 'Searching for'], notFound: ['Tidak ketemu', 'Not found'], added: ['Ditambahkan.', 'Added.'], addOne: ['+ Tambah', '+ Add'], addedOne: ['Ditambahkan', 'Added'],
   finding: ['Mencari saran…', 'Finding ideas…'], noIdeas: ['Tidak ada saran yang cocok.', 'No matching suggestions.'], popular: ['tempat wisata populer', 'popular sights'],
   busy: ['Terlalu sering, coba lagi sebentar.', 'Too many requests, try again shortly.'],
-  shareTitle: ['Bagikan', 'Share'], share: ['🔗 Bagikan link itinerary', '🔗 Share itinerary link'],
+  shareTitle: ['Bagikan', 'Share'], share: ['Bagikan link itinerary', 'Share itinerary link'],
   importTitle: ['Buka kiriman teman', "Open a friend's itinerary"], open: ['Buka', 'Open'],
   importPh: ['Tempel link atau kode di sini', 'Paste the link or code here'],
   copiedLink: ['Link disalin. Kirim ke temanmu.', 'Link copied. Send it to your friend.'],
@@ -63,7 +64,7 @@ const TEXT = {
   addBtn: ['+ Tambah tempat', '+ Add a place'], close: ['Selesai', 'Done'], settings: ['Pengaturan trip', 'Trip settings'],
   emptyTitle: ['Mau ke mana hari ini?', 'Where to today?'], emptyText: ['Tambahkan tempat, kami susun rute dan jamnya.', 'Add places and we will work out the route and times.'],
   noHotelChip: ['Pasang hotel', 'Set hotel'], until: ['pulang', 'by'], remove: ['Hapus', 'Remove'], stop: ['Berhenti', 'Stop'], finishAt: ['Selesai sekitar', 'Done around'],
-  pin: ['📌 Kunci di akhir', '📌 Keep last'], unpin: ['Lepas kunci', 'Unpin'],
+  pin: ['Kunci di akhir', 'Keep last'], unpin: ['Lepas kunci', 'Unpin'],
   firstHint: ['Urutkan: baris pertama tetap jadi awal (atau hotel). Ketuk tempat untuk mengunci yang terakhir.', 'Optimise keeps the first row as start (or the hotel). Tap a place to pin it last.'],
   direction: ['Arah', 'Direction'],
   searchFail: ['Pencarian tidak bisa dihubungi. Cek internet, atau isi alamat / koordinat (1.3000, 103.8500).', 'Search is unreachable. Check your connection, or enter an address / coordinates (1.3000, 103.8500).'],
@@ -92,7 +93,8 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 const btn = (label, onclick, extra = {}) => el('button', { type: 'button', textContent: label, onclick, ...extra });
-const badge = s => el('span', { className: 'badge', textContent: s.badge, style: 'background:' + s.color });
+// Lencana berupa teks pendek; jalur MRT tetap memakai kode jalurnya.
+const badge = s => el('span', { className: 'badge', textContent: { walk: ['Jalan', 'Walk'], taxi: ['Taksi', 'Taxi'], bus: ['Bus', 'Bus'], visit: ['Kunjung', 'Visit'], wait: ['Tunggu', 'Wait'] }[s.kind]?.[li()] ?? s.badge, style: 'background:' + s.color });
 const msg = t => $('msg').textContent = t;
 
 // Nama yang bisa dikenali tanpa internet: saran, contoh, dan stasiun MRT.
@@ -166,7 +168,7 @@ function hoursText(p) {
   const h = hoursOf(p);
   if (!h) return t('noHours');
   return [h.open || h.close ? `${t('openAt')} ${h.open || '?'}–${h.close || '?'}` : t('anyTime'),
-    h.best ? `⭐ ${h.best[0]}–${h.best[1]}` : null, h.est && !p.open && !p.close ? t('estimate') : null].filter(Boolean).join(' · ');
+    h.best ? `${t('bestAt')} ${h.best[0]}–${h.best[1]}` : null, h.est && !p.open && !p.close ? t('estimate') : null].filter(Boolean).join(' · ');
 }
 const whereIs = p => addressOf(p) || nearStation(p);
 const mapLink = p => el('a', { href: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`, target: '_blank', rel: 'noopener', textContent: t('check') });
@@ -262,7 +264,7 @@ function renderList() {
     const minutes = d => { p.min = Math.max(0, p.min + d); changed(); };
     return el('div', { className: 'place' },
       el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
-        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, (p.last ? '📌 ' : '') + tx(p.name), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '🕘 ' + hoursText(p) })),
+        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, tx(p.name) + (p.last ? ` · ${t('atEnd')}` : ''), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '' + hoursText(p) })),
         el('span', { className: 'mut', textContent: i < fixed ? t('visitedMark') : arranging ? '' : `${p.min} m` })),
       arranging && i >= fixed ? el('div', { className: 'arrows' },
         btn('↑', () => move(i, -1), { 'aria-label': t('up'), disabled: i === fixed }),
@@ -278,13 +280,13 @@ function renderList() {
           btn('−15', () => minutes(-15)), btn('+15', () => minutes(15)),
           btn('↑', () => move(i, -1), { 'aria-label': t('up') }), btn('↓', () => move(i, 1), { 'aria-label': t('down') }),
           btn(t(p.last ? 'unpin' : 'pin'), () => { const on = !p.last; S.places.forEach(x => delete x.last); if (on) p.last = true; changed(); }),
-          btn(t('remove'), () => { S.places.splice(i, 1); changed(); }, { className: 'ghost' }))) : null);
+          btn(t('remove'), () => { S.places.splice(i, 1); changed(); }, { className: 'danger' }))) : null);
   }));
   if (!S.places.length) $('list').append(el('div', { className: 'empty' }, el('b', { textContent: t('emptyTitle') }), el('span', { className: 'mut', textContent: t('emptyText') })));
   else $('list').append(el('div', { className: 'place' }, btn(t('clear'), e => {
     if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = t('sureClear'); return; }
     S.places = []; delete S.backup; changed(); msg('');
-  }, { className: 'ghost', disabled: busy })));
+  }, { className: 'ghost red', disabled: busy })));
   if (S.places.length > 2) $('list').append(el('p', { className: 'mut', textContent: t('firstHint') }));
   if (S.places.length > 1) $('list').prepend(btn(t(arranging ? 'arranged' : 'arrange'), () => { arranging = !arranging; renderList(); }, { className: 'swap' + (arranging ? ' sel' : '') }));
   const banner = typeof orderBanner === 'function' ? orderBanner() : null;
@@ -302,9 +304,9 @@ function route(places = S.places) {
 function renderSettings() {
   const wanted = ['mrt', 'bus', 'walk', 'taxi'].filter(m => S.prefs[m] === 'prefer').map(t).join(', ');
   const chip = text => btn(text, () => $('d-set').showModal());
-  $('chips').replaceChildren(chip(`🕘 ${S.start}${S.max ? ` – ${S.max}` : ''}`), chip(`🏨 ${S.hotel ? S.hotel.name : t('noHotelChip')}`), chip(`🚇 ${wanted || t('prefTitle')}`));
+  $('chips').replaceChildren(chip(`${S.start}${S.max ? ` – ${S.max}` : ''}`), chip(`${S.hotel ? S.hotel.name : t('noHotelChip')}`), chip(`${wanted || t('prefTitle')}`));
   $('hotelName').replaceChildren(...(S.hotel
-    ? [el('b', { textContent: '🏨 ' + S.hotel.name }), el('br'), whereIs(S.hotel) + ' · ', mapLink(S.hotel), el('br'), btn(t('removeHotel'), () => { S.hotel = null; changed(); })]
+    ? [el('b', { textContent: '' + S.hotel.name }), el('br'), whereIs(S.hotel) + ' · ', mapLink(S.hotel), el('br'), btn(t('removeHotel'), () => { S.hotel = null; changed(); }, { className: 'danger' })]
     : [t('noHotel')]));
   $('fromHotel').checked = S.fromHotel; $('toHotel').checked = S.toHotel;
   $('fromHotel').disabled = $('toHotel').disabled = !S.hotel;
@@ -318,7 +320,7 @@ function limitWarning(index) {
   if (!S.limit || !S.steps.length) return null;
   const over = Math.ceil((S.steps.at(-1).end - S.limit) / MIN);
   if (over <= 0) return null;
-  return el('div', {}, el('p', { className: 'warn', textContent: `⚠️ ${t('over')} ${hm(S.limit)}: +${over} m` }),
+  return el('div', {}, el('p', { className: 'warn', textContent: `${t('over')} ${hm(S.limit)}: +${over} m` }),
     btn(t('fit'), () => { Engine.catchUp(S.steps, index, S.limit); save(); render(); msg(''); }),
     el('p', { className: 'mut', textContent: t('dropOne') }));
 }
@@ -328,7 +330,7 @@ function renderSuggestions() {
     el('h2', { textContent: tx(g.category) }),
     el('div', { className: 'wrap' }, ...g.places.map(p => {
       const has = S.places.some(x => x.name === p.name);
-      return btn((has ? '✓ ' : '+ ') + p.name, () => {
+      return btn((has ? '' : '+ ') + p.name, () => {
         const i = S.places.findIndex(x => x.name === p.name);
         if (busy) return;
         i < 0 ? S.places.push({ ...p }) : S.places.splice(i, 1);
@@ -339,7 +341,7 @@ function renderSuggestions() {
 
 function warning(s) {
   const text = s.alt || (s.kind === 'visit' && Engine.advice(s));
-  return text ? el('div', { className: 'warn', textContent: 'ℹ️ ' + tx(text) }) : null;
+  return text ? el('div', { className: 'warn', textContent: '' + tx(text) }) : null;
 }
 function liveCard() {
   const box = $('live');
@@ -377,7 +379,7 @@ function liveCard() {
       btn('+10 m', () => { s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
       btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
       late > 1 ? btn(t('catchUp'), () => { Engine.catchUp(S.steps, S.index, S.steps.at(-1).planned); save(); render(); }) : null,
-      btn(t('stop'), () => { S.running = false; save(); render(); })].filter(Boolean)),
+      btn(t('stop'), () => { S.running = false; save(); render(); }, { className: 'danger' })].filter(Boolean)),
     typeof gpsText === 'function' && gpsText() !== null ? el('div', { id: 'gpsinfo', className: 'mut', textContent: gpsText() }) : null,
     el('div', { className: 'next', textContent: `${t('next')}: ${next ? tx(next.title) : t('done')}` }),
     s.dest ? el('p', { style: 'margin:8px 0 0' }, el('a', { href: `https://www.google.com/maps/dir/?api=1&destination=${s.dest.lat},${s.dest.lon}&travelmode=${travel}`, target: '_blank', rel: 'noopener', textContent: t('maps') })) : null,
@@ -413,7 +415,7 @@ function render() {
     el('div', { className: 'body' }, el('b', { textContent: tx(s.title) }),
       el('div', { className: 'mut', textContent: s.kind === 'visit' ? `${s.minutes} m` : `${tx(s.detail)} · ${s.minutes} m` }),
       warning(s),
-      typeof removeButton === 'function' ? removeButton(s) : null,
+      typeof visitButtons === 'function' ? visitButtons(s, i) : null,
       typeof modeButton === 'function' && s.key && s.key !== S.steps[i - 1]?.key ? el('div', { className: 'wrap' }, mapButton(i), modeButton(i) || '') : null))));
   // Ketuk langkah perjalanan untuk membuka rutenya.
   if (typeof legMap === 'function') [...$('steps').children].forEach((node, i) => {

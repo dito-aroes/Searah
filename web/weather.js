@@ -1,10 +1,10 @@
 // Cuaca (Open-Meteo), penanda indoor/outdoor, dan penyesuaian rencana saat hujan.
 Object.assign(TEXT, {
-  in: ['🏠 Indoor', '🏠 Indoor'], out: ['🌳 Outdoor', '🌳 Outdoor'], mix: ['⛱️ Sebagian beratap', '⛱️ Partly sheltered'], unknownIO: ['❔ Indoor/outdoor?', '❔ Indoor/outdoor?'],
+  in: ['Indoor', 'Indoor'], out: ['Outdoor', 'Outdoor'], mix: ['Sebagian beratap', 'Partly sheltered'], unknownIO: ['Indoor/outdoor?', 'Indoor/outdoor?'],
   raining: ['Sedang hujan', 'Raining now'], rainSoon: ['Bakal hujan', 'Rain likely'], dry: ['Tidak hujan', 'No rain'], cloudy: ['Berawan', 'Cloudy'],
-  chance: ['peluang hujan', 'chance of rain'], imRain: ['☔ Di sini hujan', '☔ It is raining here'], notRain: ['Sudah reda', 'Rain stopped'],
-  indoorFirst: ['☔ Indoor dulu', '☔ Indoor first'],
-  ideas: ['➕ Ide indoor', '➕ Indoor ideas'], noOut: ['Tidak ada tempat outdoor yang tersisa.', 'No outdoor places left.'],
+  chance: ['peluang hujan', 'chance of rain'], imRain: ['Di sini hujan', 'It is raining here'], notRain: ['Sudah reda', 'Rain stopped'],
+  indoorFirst: ['Indoor dulu', 'Indoor first'],
+  ideas: ['Ide indoor', 'Indoor ideas'], noOut: ['Tidak ada tempat outdoor yang tersisa.', 'No outdoor places left.'],
   wxFail: ['Cuaca tidak bisa dimuat', 'Weather unavailable'],
 });
 
@@ -78,7 +78,7 @@ function indoorIdeas() {
 function weatherBar() {
   const box = $('weather');
   const rain = S.rain || wx?.now, soon = !rain && wx?.chance >= 60;
-  const icon = rain ? '🌧️' : soon ? '🌦️' : wx ? (wx.code <= 1 ? '☀️' : '⛅') : '🌡️';
+  const icon = rain ? '' : soon ? '' : wx ? (wx.code <= 1 ? '' : '') : '';
   const label = rain ? t('raining') : soon ? t('rainSoon') : wx ? t(wx.code <= 1 ? 'dry' : 'cloudy') : wxFailed ? t('wxFail') : '';
   const places = openPlaces().places, outdoors = places.filter(p => ioOf(p) === 'out').length;
   box.replaceChildren(...[
@@ -86,9 +86,9 @@ function weatherBar() {
       wx?.now ? null : btn(t(S.rain ? 'notRain' : 'imRain'), () => { S.rain = !S.rain; save(); render(); }, { className: 'swap' })),
     !(rain || soon) || !places.length || outdoors ? null : el('div', { className: 'mut', textContent: t('noOut') }),
     el('div', { className: 'actions' }, ...[
-      places.length > 1 && typeof optimiseNow === 'function' ? btn(t('optimise'), optimiseNow) : null,
-      (rain || soon) && outdoors ? btn(t('indoorFirst'), indoorFirst) : null,
-      (rain || soon) && places.length ? btn(t('ideas'), indoorIdeas) : null,
+      places.length > 1 && typeof optimiseNow === 'function' ? btn(t('optimise'), optimiseNow, { className: 'tint' }) : null,
+      (rain || soon) && outdoors ? btn(t('indoorFirst'), indoorFirst, { className: 'rain' }) : null,
+      (rain || soon) && places.length ? btn(t('ideas'), indoorIdeas, { className: 'rain' }) : null,
       S.backup && typeof restoreOriginal === 'function' ? btn(t('undo'), restoreOriginal) : null,
       !S.running && typeof hereButton === 'function' ? hereButton() : null].filter(Boolean))].filter(Boolean));
 }

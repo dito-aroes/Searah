@@ -136,13 +136,13 @@
   function travel(a, b, prefs, mode) {
     const forced = mode && option(a, b, mode);
     const { c, note } = forced ? { c: forced } : choose(a, b, prefs);
-    const walk = (title, m, extra = ['', '']) => ({ kind: 'walk', title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '🚶', color: '#5B6B7F', minutes: walkMin(m) });
+    const walk = (title, m, extra = ['', '']) => ({ kind: 'walk', title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '', color: '#5B6B7F', minutes: walkMin(m) });
     let out;
     if (c.kind === 'walk') out = [walk([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(a, b))];
-    else if (c.kind === 'taxi') out = [{ kind: 'taxi', title: [`Taksi/Grab ke ${b.name}`, `Taxi/Grab to ${b.name}`], detail: ['id', 'en'].map((l, i) => `±${(dist(a, b) * 1.35 / 1000).toFixed(1)} km · ${['tarif cek di aplikasi', 'check fare in the app'][i]}`), badge: '🚕', color: '#2E7D32', minutes: Math.ceil(c.minutes) }];
+    else if (c.kind === 'taxi') out = [{ kind: 'taxi', title: [`Taksi/Grab ke ${b.name}`, `Taxi/Grab to ${b.name}`], detail: ['id', 'en'].map((l, i) => `±${(dist(a, b) * 1.35 / 1000).toFixed(1)} km · ${['tarif cek di aplikasi', 'check fare in the app'][i]}`), badge: '', color: '#2E7D32', minutes: Math.ceil(c.minutes) }];
     else if (c.kind === 'bus') out = [
       walk([`Ke halte ${c.from.name}`, `To bus stop ${c.from.name}`], walkM(a, c.from), [` · kode halte ${c.from.code}`, ` · stop code ${c.from.code}`]),
-      { kind: 'bus', title: [`Bus ${c.numbers.slice(0, 3).join('/')} → turun ${c.to.name}`, `Bus ${c.numbers.slice(0, 3).join('/')} → alight at ${c.to.name}`], detail: [`Arah ${c.towards} · ${c.count} halte · turun di ${c.to.code}`, `Towards ${c.towards} · ${c.count} stops · alight at ${c.to.code}`], badge: '🚌', color: '#00796B', minutes: Math.ceil(c.ride + 8) },
+      { kind: 'bus', title: [`Bus ${c.numbers.slice(0, 3).join('/')} → turun ${c.to.name}`, `Bus ${c.numbers.slice(0, 3).join('/')} → alight at ${c.to.name}`], detail: [`Arah ${c.towards} · ${c.count} halte · turun di ${c.to.code}`, `Towards ${c.towards} · ${c.count} stops · alight at ${c.to.code}`], badge: '', color: '#00796B', minutes: Math.ceil(c.ride + 8) },
       walk([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(c.to, b), [` dari halte ${c.to.name}`, ` from stop ${c.to.name}`])];
     else {
       const enter = nearExit(c.from, a), exit = nearExit(c.to, b);
@@ -169,7 +169,7 @@
   const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   // Jam buka dihitung dalam waktu Singapura (UTC+8).
   const clockMin = ms => Math.floor(ms / MIN + 480) % 1440;
-  const waitStep = (name, open, until, dest) => ({ kind: 'wait', title: [`Tunggu ${name} buka`, `Wait for ${name} to open`], detail: [`Buka ${open}`, `Opens ${open}`], badge: '⏳', color: '#8A6D1D', minutes: 0, until, dest });
+  const waitStep = (name, open, until, dest) => ({ kind: 'wait', title: [`Tunggu ${name} buka`, `Wait for ${name} to open`], detail: [`Buka ${open}`, `Opens ${open}`], badge: '', color: '#8A6D1D', minutes: 0, until, dest });
   const opensAt = (open, ms) => ms + (toMin(open) - clockMin(ms)) * MIN;
   // Peringatan jam buka untuk satu kunjungan, dihitung dari jadwal saat ini.
   function advice(s) {
@@ -194,7 +194,7 @@
       if (p.min <= 0) return;
       const h = p.hr || undefined, dest = { lat: p.lat, lon: p.lon };
       if (h?.open && t < opensAt(h.open, start)) add([waitStep(p.name, h.open, opensAt(h.open, start), dest)]);
-      add([{ kind: 'visit', title: p.name, detail: p.note || ['Waktunya menikmati', 'Enjoy your visit'], badge: '📍', color: '#0F9D8A', minutes: p.min, hr: h, dest }]);
+      add([{ kind: 'visit', title: p.name, detail: p.note || ['Waktunya menikmati', 'Enjoy your visit'], badge: '', color: '#0F9D8A', minutes: p.min, hr: h, dest }]);
     });
     schedule(steps, 0, start);
     steps.forEach(s => s.planned = s.end);

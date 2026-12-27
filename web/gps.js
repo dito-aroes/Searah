@@ -1,7 +1,7 @@
 // Deteksi sampai pakai GPS (bisa dimatikan). Hanya bekerja selama app terbuka; posisi tidak dikirim ke mana pun.
 Object.assign(TEXT, {
-  arrived: ['✅ Sudah sampai', '✅ I have arrived'], stepDone: ['Selesai, lanjut ▸', 'Done, next ▸'], leave: ['Berangkat sekarang ▸', 'Leave now ▸'],
-  gpsOn: ['🛰️ GPS: aktif', '🛰️ GPS: on'], gpsOff: ['🛰️ GPS: mati', '🛰️ GPS: off'],
+  arrived: ['Sudah sampai', 'I have arrived'], stepDone: ['Selesai, lanjut ▸', 'Done, next ▸'], leave: ['Berangkat sekarang ▸', 'Leave now ▸'],
+  gpsOn: ['GPS: aktif', 'GPS: on'], gpsOff: ['GPS: mati', 'GPS: off'],
   gpsWait: ['Mencari posisi…', 'Finding your position…'], gpsFar: ['dari tujuan', 'from destination'], gpsWeak: ['Sinyal GPS lemah, konfirmasi manual saja.', 'Weak GPS signal, confirm manually.'],
   gpsDenied: ['Izin lokasi ditolak. Aktifkan di Pengaturan iPhone, atau konfirmasi manual.', 'Location permission denied. Enable it in iPhone Settings, or confirm manually.'],
   arrivedQ: ['Sudah sampai?', 'Arrived?'], youNear: ['Kamu sudah dekat', 'You are close to'], notYet: ['Belum', 'Not yet'],

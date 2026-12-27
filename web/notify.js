@@ -3,7 +3,7 @@ Object.assign(TEXT, {
   soonT: ['Waktu hampir habis', 'Time is almost up'], upT: ['Waktunya berangkat', 'Time to go'],
   minLeft: ['menit lagi di', 'min left at'], timeAt: ['Waktu habis di', 'Time is up at'],
   nextRoute: ['Selanjutnya', 'Next'], lastStop: ['Ini perhentian terakhir.', 'This is your last stop.'], ok: ['Oke', 'OK'],
-  cal: ['🔔 Pengingat ke Kalender', '🔔 Add reminders to Calendar'], goTo: ['berangkat ke', 'leave for'],
+  cal: ['Pengingat ke Kalender', 'Add reminders to Calendar'], goTo: ['berangkat ke', 'leave for'],
   calHint: ['Pengingat Kalender tetap bunyi saat HP terkunci, 10 menit sebelum berangkat. Kalau jadwal berubah, pengingatnya tidak ikut berubah.', 'Calendar reminders ring even when locked, 10 minutes before you leave. They do not follow later schedule changes.'],
 });
 

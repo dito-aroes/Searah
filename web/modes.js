@@ -1,8 +1,8 @@
 // Pilihan transportasi lain untuk satu ruas perjalanan.
 Object.assign(TEXT, {
-  swap: ['⇄ Transportasi', '⇄ Transport'], swapT: ['Naik apa?', 'How to get there?'], auto: ['Otomatis (saran app)', 'Automatic (app suggestion)'],
-  mWalk: ['🚶 Jalan kaki', '🚶 Walk'], mMrt: ['🚇 MRT', '🚇 MRT'], mBus: ['🚌 Bus', '🚌 Bus'], mTaxi: ['🚕 Taksi/Grab', '🚕 Taxi/Grab'],
-  minutesShort: ['menit', 'min'], route: ['🗺️ Rute', '🗺️ Route'],
+  swap: ['Transportasi', 'Transport'], swapT: ['Naik apa?', 'How to get there?'], auto: ['Otomatis (saran app)', 'Automatic (app suggestion)'],
+  mWalk: ['Jalan kaki', 'Walk'], mMrt: ['MRT', 'MRT'], mBus: ['Bus', 'Bus'], mTaxi: ['Taksi/Grab', 'Taxi/Grab'],
+  minutesShort: ['menit', 'min'], route: ['Rute', 'Route'],
 });
 
 // Tempat asal dan tujuan sebuah ruas, dari kunci "asal>tujuan".
@@ -58,7 +58,7 @@ function setMode(key, mode) {
 }
 // Ubah sisa rute saat perjalanan sudah jalan: lewati, dahulukan, atau ganti tempat.
 Object.assign(TEXT, {
-  edit: ['⏭ Ubah tempat', '⏭ Edit places'], editT: ['Tempat berikutnya', 'Upcoming places'],
+  edit: ['Ubah tempat', 'Edit places'], editT: ['Tempat berikutnya', 'Upcoming places'],
   skip: ['Lewati', 'Skip'], sureSkip: ['Yakin lewati?', 'Skip it?'], first: ['Ke sini dulu', 'Go here first'], replace: ['Ganti', 'Replace'],
   newPlace: ['Tempat pengganti', 'New place'], use: ['Pakai', 'Use'], nothing: ['Tidak ada tempat lagi yang bisa diubah.', 'No upcoming places left to change.'],
 });
@@ -110,7 +110,7 @@ function editPlaces() {
     };
     box.append(el('b', { textContent: tx(p.name) }), el('div', { className: 'mut', textContent: hoursText(p) }),
       el('div', { className: 'wrap' },
-        btn(t('skip'), e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = t('sureSkip'); return; } apply(() => S.places.splice(at, 1)); }),
+        btn(t('skip'), e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = t('sureSkip'); return; } apply(() => S.places.splice(at, 1)); }, { className: 'danger' }),
         i ? btn(t('first'), () => apply(() => S.places.splice(start, 0, ...S.places.splice(at, 1)))) : null,
         btn(t('replace'), e => { e.target.disabled = true; form(); })));
     return box;

@@ -1,8 +1,8 @@
 // Lokasi saat ini, dan kembali ke rencana semula setelah diubah di tengah jalan.
 Object.assign(TEXT, {
-  me: ['📍 Lokasiku', '📍 My location'], meT: ['Lokasimu sekarang', 'Your location'], fromHere: ['Buat rute dari sini', 'Route from here'],
+  me: ['Lokasiku', 'My location'], meT: ['Lokasimu sekarang', 'Your location'], fromHere: ['Buat rute dari sini', 'Route from here'],
   openMaps: ['Lihat di Google Maps ↗', 'View on Google Maps ↗'], outside: ['Lokasimu di luar Singapura.', 'You are outside Singapore.'],
-  undo: ['↩︎ Rencana semula', '↩︎ Original plan'], accuracy: ['akurasi', 'accuracy'],
+  undo: ['Rencana semula', 'Original plan'], accuracy: ['akurasi', 'accuracy'],
 });
 
 // Simpan daftar sebelum perubahan pertama.
