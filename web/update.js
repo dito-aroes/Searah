@@ -1,5 +1,5 @@
 // Beri tahu bila ada versi baru. Naikkan angka di sini, di version.txt, dan ?v= di index.html setiap rilis.
-const VERSION = '25';
+const VERSION = '26';
 Object.assign(TEXT, { newVersion: ['Ada versi baru, ketuk untuk memuat ulang', 'New version, tap to reload'] });
 async function checkVersion() {
   if (window.claude || document.hidden || !location.protocol.startsWith('http')) return;

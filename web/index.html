@@ -65,6 +65,9 @@ a{color:var(--brand)}
 #top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px}
 #top header{margin-bottom:10px}
 .past{width:100%;margin:0 0 12px}
+.payrow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.payrow small{display:block;color:var(--mut);margin-top:2px}
+.can{flex:none;font-size:12px;font-weight:700;border-radius:7px;padding:3px 9px;background:var(--soft)}.can.yes{color:#2cc3ad}.can.partly{color:#f2bd3d}.can.no{color:var(--mut)}
+.howto{margin:0 0 12px}.howto ol,ul.howto{padding-left:20px;margin:6px 0}.howto li{margin:4px 0;line-height:1.45}
 dialog:not(.full){margin-bottom:var(--kb,0px);max-height:min(88vh,calc(var(--vh,100vh) - 12px))}
 .quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quickTitle{margin:4px 0 6px;font-size:13px}
 .embassy{margin:0 0 12px}.embassy p{margin:4px 0}.embassy a.contact{color:var(--fg);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);overflow-wrap:anywhere;text-align:right}#d-mode>div select{width:100%}
@@ -281,24 +284,25 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=25"></script>
-<script src="hours.js?v=25"></script>
-<script src="engine.js?v=25"></script>
-<script src="app.js?v=25"></script>
-<script src="modes.js?v=25"></script>
-<script src="notify.js?v=25"></script>
-<script src="gps.js?v=25"></script>
-<script src="weather.js?v=25"></script>
-<script src="here.js?v=25"></script>
-<script src="order.js?v=25"></script>
-<script src="export.js?v=25"></script>
-<script src="places.js?v=25"></script>
-<script src="live.js?v=25"></script>
-<script src="trip.js?v=25"></script>
-<script src="profile.js?v=25"></script>
-<script src="journey.js?v=25"></script>
-<script src="more.js?v=25"></script>
-<script src="update.js?v=25"></script>
+<script src="data.js?v=26"></script>
+<script src="hours.js?v=26"></script>
+<script src="engine.js?v=26"></script>
+<script src="app.js?v=26"></script>
+<script src="modes.js?v=26"></script>
+<script src="notify.js?v=26"></script>
+<script src="gps.js?v=26"></script>
+<script src="weather.js?v=26"></script>
+<script src="here.js?v=26"></script>
+<script src="order.js?v=26"></script>
+<script src="export.js?v=26"></script>
+<script src="places.js?v=26"></script>
+<script src="live.js?v=26"></script>
+<script src="trip.js?v=26"></script>
+<script src="profile.js?v=26"></script>
+<script src="journey.js?v=26"></script>
+<script src="more.js?v=26"></script>
+<script src="ride.js?v=26"></script>
+<script src="update.js?v=26"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>

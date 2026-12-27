@@ -32,7 +32,7 @@ function openProfile() {
   sheetBox(t('profile'), name, profileExtra(),
     pair(t('units'), [['metric', t('metric')], ['imperial', t('imperial')]], S.units || 'metric', v => { S.units = v; }),
     pair(t('offline'), [[true, t('offOn')], [false, t('offOff')]], !!S.offline, setOffline),
-    ...[[t('newTrip'), onboarding], [t('miles'), showMiles], [t('stamps'), showStamps], [t('budget'), showBudget], [t('info'), showInfo], [t('recap'), showRecap]].map(([label, open]) => btn(label, () => open(), { className: 'mode' })));
+    ...[[t('newTrip'), onboarding], [t('miles'), showMiles], [t('stamps'), showStamps], [t('budget'), showBudget], [t('info'), showInfo], [t('ride'), showRide], [t('recap'), showRecap]].map(([label, open]) => btn(label, () => open(), { className: 'mode' })));
 }
 async function setOffline(on) {
   S.offline = on; Live.persist();
@@ -94,6 +94,7 @@ function showInfo() {
   sheetBox(`${t('info')}: ${regionName(CC())}`, back(),
     el('div', { className: 'line' }, el('span', { textContent: t('sos') }), ...(i?.[3] || '112').split(' / ').map(n => el('a', { className: 'call', href: `tel:${n}`, textContent: n }))),
     ...(i ? ['money', 'plug', 'volt'].map((k, n) => el('div', { className: 'line' }, el('span', { textContent: t(k) }), el('b', { textContent: i[n] }))) : []),
+    btn(t('ride'), () => showRide(), { className: 'pri wide' }),
     embassySection(),
     ...transitHours(CC()),
     el('p', { className: 'mut', textContent: t('entry') }));
