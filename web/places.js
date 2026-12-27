@@ -1,7 +1,7 @@
 // Tambah tempat (populer / indoor / outdoor) di posisi mana saja, dan daerah tempat pengguna berada.
 Object.assign(TEXT, {
   addPlace: ['+ Tambah tempat', '+ Add place'], pickT: ['Tambah tempat', 'Add a place'], popular: ['Populer', 'Popular'], cIn: ['Indoor', 'Indoor'], cOut: ['Outdoor', 'Outdoor'],
-  other: ['Tempat lain: nama, alamat, atau koordinat', 'Another place: name, address or coordinates'], find: ['Cari', 'Search'],
+  other: ['Cari tempat, alamat, atau koordinat', 'Search a place, address or coordinates'], find: ['Cari', 'Search'],
   where: ['Taruh di mana?', 'Where should it go?'], posBest: ['Posisi terbaik (otomatis)', 'Best position (automatic)'], posNext: ['Berikutnya', 'Next'],
   posAfter: ['Setelah', 'After'], posLast: ['Paling akhir', 'At the end'], allAdded: ['Semua tempat di kategori ini sudah ada di daftarmu.', 'Everything in this category is already on your list.'],
   hi: ['Halo', 'Hi'], exploring: ['kamu sedang menjelajah', 'you are now exploring'],
@@ -102,7 +102,7 @@ function addPlaces() {
     .sort((a, b) => (isNear ? 0 : b.liked.length - a.liked.length) || (category === 'popular' ? 0 : kmBetween(a, from) - kmBetween(b, from)))
     .slice(0, isNear ? 20 : undefined);
   // Ketikan menyaring daftar di HP; tombol Cari menambah hasil dari peta. Pengguna selalu memilih sendiri.
-  const input = el('input', { type: 'search', placeholder: t('other'), value: query, autocomplete: 'off', enterKeyHint: 'search' });
+  const input = el('input', { type: 'search', placeholder: t('other'), value: query, autocomplete: 'off', name: 'q', enterKeyHint: 'search' });
   input.setAttribute('autocorrect', 'off');
   const box = el('div'), note = el('p', { className: 'mut' });
   const local = S.city ? sightsFor[S.city.name] || [] : [...CATALOG.map(([name, lat, lon]) => ({ name, lat, lon, min: 60, note: '' })), ...[...known.values()]];

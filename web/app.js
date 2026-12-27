@@ -567,7 +567,7 @@ $('name').onkeydown = e => { if (e.key === 'Enter') $('add').click(); };
 $('addPaste').onclick = async () => { $('paste').value = (await addLines($('paste').value.split('\n'))).join('\n'); };
 $('openAdd').onclick = () => $('d-add').showModal();
 $('openShare').onclick = () => { drawShareScope(); $('code').hidden = true; $('d-share').showModal(); };
-for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.target === d || 'close' in e.target.dataset) d.close(); };
+for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if ((e.target === d && !d.classList.contains('typing')) || 'close' in e.target.dataset) d.close(); };
 $('opt').onclick = () => {
   delete S.backup;
   const { list, start } = bestOrder();
@@ -739,6 +739,20 @@ if (window.visualViewport) {
     const keyboard = Math.max(0, Math.round(innerHeight - view.height - view.offsetTop));
     root.setProperty('--kb', `${keyboard > 80 ? keyboard : 0}px`);
     root.setProperty('--vh', `${Math.round(view.height)}px`);
+    root.setProperty('--vt', `${Math.round(view.offsetTop)}px`);
   };
   view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit();
+}
+
+// Saat mencari, lembar memenuhi area di atas keyboard dan isian lain disembunyikan, supaya hasilnya kelihatan.
+// Kelasnya dibiarkan sampai lembar ditutup: kalau dilepas saat keyboard turun, hasil yang sedang diketuk bergeser.
+{
+  const sheetEl = $('d-mode');
+  sheetEl.addEventListener('focusin', e => {
+    if (e.target.type !== 'search') return;
+    // Ditunda sampai ketukan selesai, supaya letaknya tidak bergeser di bawah jari.
+    setTimeout(() => { if (!sheetEl.open) return; sheetEl.classList.add('typing'); e.target.scrollIntoView({ block: 'start' }); }, 300);
+  });
+  sheetEl.addEventListener('close', () => sheetEl.classList.remove('typing'));
+  new MutationObserver(() => { if (!sheetEl.querySelector('input[type=search]')) sheetEl.classList.remove('typing'); }).observe(sheetEl, { childList: true });
 }
