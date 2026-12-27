@@ -4,6 +4,7 @@ Object.assign(TEXT, {
   other: ['Tempat lain: nama, alamat, atau koordinat', 'Another place: name, address or coordinates'], find: ['Cari', 'Search'],
   where: ['Taruh di mana?', 'Where should it go?'], posBest: ['Posisi terbaik (otomatis)', 'Best position (automatic)'], posNext: ['Berikutnya', 'Next'],
   posAfter: ['Setelah', 'After'], posLast: ['Paling akhir', 'At the end'], allAdded: ['Semua tempat di kategori ini sudah ada di daftarmu.', 'Everything in this category is already on your list.'],
+  hi: ['Halo', 'Hi'], exploring: ['kamu sedang menjelajah', 'you are now exploring'],
   areaAsk: ['Aktifkan lokasi', 'Turn on location'], areaOut: ['Di luar Singapura', 'Outside Singapore'],
 });
 
@@ -54,6 +55,7 @@ async function loadSights() {
 }
 function sheet(title, ...nodes) {
   const d = $('d-mode');
+  d.classList.remove('full');
   d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: title }), btn('✕', () => d.close(), { className: 'ghost' })), ...nodes.filter(Boolean));
   if (!d.open) d.showModal();
 }
@@ -122,7 +124,7 @@ function locationRow() {
   const text = !area ? t('areaAsk') : areaName || (inSG(area) ? `${near.name}, Singapore` : `${area.lat.toFixed(3)}, ${area.lon.toFixed(3)}`);
   const row = btn('', area ? myLocation : () => locate(true), { className: 'area' });
   row.append(icon('locate'), el('span', { textContent: text }));
-  return row;
+  return S.me ? el('div', {}, el('p', { className: 'hello', textContent: `${t('hi')} ${S.me}, ${t('exploring')}` }), row) : row;
 }
 document.addEventListener('visibilitychange', () => locate(true));
 setInterval(locate, 15000);

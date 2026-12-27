@@ -1,8 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const KEY = 'jalansg-v1', MIN = 60000;
-let S = { lang: 'id', gps: false, via: {}, places: [], start: '09:00', prefs: { mrt: 'prefer', bus: 'ok', walk: 'ok', taxi: 'ok' }, hotel: null, fromHotel: true, toHotel: true, max: '', limit: 0, steps: [], index: 0, running: false, tab: 'plan' };
+let S = { lang: 'id', gps: false, via: {}, places: [], start: '09:00', prefs: { mrt: 'prefer', bus: 'ok', walk: 'ok', taxi: 'ok', car: 'avoid' }, hotel: null, fromHotel: true, toHotel: true, max: '', limit: 0, steps: [], index: 0, running: false, tab: 'plan' };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+S.prefs.car ||= 'avoid';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 // [Indonesia, English]
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
@@ -19,7 +20,7 @@ const TEXT = {
   showPast: ['langkah sudah lewat', 'past steps'], visitedMark: ['sudah dikunjungi', 'visited'],
   arrange: ['Atur urutan', 'Rearrange'], arranged: ['Selesai mengatur', 'Done rearranging'],
   plan: ['Rencana', 'Plan'], go: ['Jalan', 'Go'], startAt: ['Mulai', 'Start'], transport: ['Transportasi', 'Transport'],
-  walk: ['Jalan kaki', 'Walking'], taxi: ['Taksi / Grab', 'Taxi / Grab'], fastest: ['Tercepat (umum)', 'Fastest (public)'],
+  car: ['Kendaraan pribadi', 'Private vehicle'], walk: ['Jalan kaki', 'Walking'], taxi: ['Taksi / Grab', 'Taxi / Grab'], fastest: ['Tercepat (umum)', 'Fastest (public)'],
   itin: ['Itinerary (baris pertama = titik awal)', 'Itinerary (first row = starting point)'],
   opt: ['Urutkan', 'Optimise'], make: ['Buat jadwal', 'Build schedule'],
   addTitle: ['Tambah tempat', 'Add a place'], add: ['Tambah', 'Add'],
@@ -115,6 +116,10 @@ function el(tag, props = {}, ...kids) {
 const btn = (label, onclick, extra = {}) => el('button', { type: 'button', textContent: label, onclick, ...extra });
 // Ikon garis sederhana, hanya untuk cuaca, hotel, lokasi, dan transportasi.
 const ICONS = {
+  car: 'M5 11l2-5h10l2 5M4 11h16v6H4zM7 17v2M17 17v2M7.5 14h.01M16.5 14h.01',
+  phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
+  plane: 'M21 15v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5.500z',
+  ferry: 'M4 15l1-6h14l1 6-8 3zM8 9V5h8v4M3 21c2-2 4 0 6 0s4-2 6 0 4 0 6 0',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   locate: 'M21 3L3 10.5l7.5 3 3 7.5z',
   pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
@@ -135,7 +140,7 @@ function icon(name) {
   return svg;
 }
 // Lencana berupa teks pendek; jalur MRT tetap memakai kode jalurnya.
-const badge = s => el('span', { className: 'badge', textContent: { walk: ['Jalan', 'Walk'], taxi: ['Taksi', 'Taxi'], bus: ['Bus', 'Bus'], visit: ['Kunjung', 'Visit'], wait: ['Tunggu', 'Wait'] }[s.kind]?.[li()] ?? s.badge, style: 'background:' + s.color });
+const badge = s => el('span', { className: 'badge', textContent: { walk: ['Jalan', 'Walk'], taxi: ['Taksi', 'Taxi'], car: ['Nyetir', 'Drive'], bus: ['Bus', 'Bus'], visit: ['Kunjung', 'Visit'], wait: ['Tunggu', 'Wait'] }[s.kind]?.[li()] ?? s.badge, style: 'background:' + s.color });
 const msg = t => $('msg').textContent = t;
 
 let lockedAt = null;
@@ -369,9 +374,9 @@ function route(places = S.places) {
   return [...(h && S.fromHotel ? [h] : []), ...places, ...(h && S.toHotel ? [h] : [])];
 }
 function renderSettings() {
-  const wanted = ['mrt', 'bus', 'walk', 'taxi'].filter(m => S.prefs[m] === 'prefer').map(t).join(', ');
+  const wanted = ['mrt', 'bus', 'walk', 'taxi', 'car'].filter(m => S.prefs[m] === 'prefer').map(t).join(', ');
   const chip = (text, name) => { const b = btn(text, () => $('d-set').showModal()); if (name) b.prepend(icon(name)); return b; };
-  $('chips').replaceChildren(chip(`${S.start}${S.max ? ` – ${S.max}` : ''}`), chip(`${S.hotel ? S.hotel.name : t('noHotelChip')}`, 'hotel'), chip(`${wanted || t('prefTitle')}`, ['mrt', 'bus', 'walk', 'taxi'].find(m => S.prefs[m] === 'prefer') || 'mrt'));
+  $('chips').replaceChildren(chip(`${S.start}${S.max ? ` – ${S.max}` : ''}`), chip(`${S.hotel ? S.hotel.name : t('noHotelChip')}`, 'hotel'), chip(`${wanted || t('prefTitle')}`, ['mrt', 'bus', 'walk', 'taxi', 'car'].find(m => S.prefs[m] === 'prefer') || 'mrt'));
   $('hotelName').replaceChildren(...(S.hotel
     ? [el('b', { textContent: '' + S.hotel.name }), el('br'), whereIs(S.hotel) + ' · ', mapLink(S.hotel), el('br'), btn(t('removeHotel'), () => { S.hotel = null; changed(); }, { className: 'danger' })]
     : [t('noHotel')]));
@@ -379,7 +384,7 @@ function renderSettings() {
   $('fromHotel').disabled = $('toHotel').disabled = !S.hotel;
   $('start').value = S.start; $('max').value = S.max;
   $('noMax').hidden = !S.max;
-  $('prefs').replaceChildren(...['mrt', 'bus', 'walk', 'taxi'].map(m => el('div', { className: 'pref' }, el('span', {}, icon(m), t(m)),
+  $('prefs').replaceChildren(...['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => el('div', { className: 'pref' }, el('span', {}, icon(m), t(m)),
     el('div', { className: 'seg' }, ...['prefer', 'ok', 'avoid'].map(v => btn(t(v), () => { S.prefs = { ...S.prefs, [m]: v }; changed(); },
       { className: S.prefs[m] === v ? (v === 'avoid' ? 'no' : 'on') : '', 'aria-pressed': S.prefs[m] === v }))))));
 }
@@ -419,12 +424,12 @@ function liveCard() {
       el('div', { className: 'big', textContent: hm(S.steps.at(-1).end) }),
       limitWarning(-1) ?? '',
       typeof calendarBox === 'function' ? calendarBox() : '',
-      btn(t('begin'), () => { if (typeof askNotify === 'function') askNotify(); Engine.schedule(S.steps, 0, Date.now()); S.index = 0; S.running = true; save(); render(); scrollTo(0, 0); }, { className: 'pri' }));
+      btn(t('begin'), () => { if (typeof askNotify === 'function') askNotify(); Engine.schedule(S.steps, 0, Date.now()); S.index = 0; S.running = true; S.tripStart = Date.now(); save(); render(); scrollTo(0, 0); }, { className: 'pri' }));
     return;
   }
   const s = S.steps[S.index], next = S.steps[S.index + 1];
   const late = Math.round((s.end - s.planned) / MIN);
-  const travel = { taxi: 'driving', walk: 'walking' }[s.kind] || 'transit';
+  const travel = { taxi: 'driving', car: 'driving', walk: 'walking' }[s.kind] || 'transit';
   box.replaceChildren(...[
     el('div', { className: 'row' }, badge(s), el('span', { className: 'mut grow', textContent: `${S.index + 1}/${S.steps.length}` }),
       el('b', { textContent: hm(s.end), style: 'color:#6fd08c' })),
@@ -439,6 +444,7 @@ function liveCard() {
       if (typeof record === 'function') record(s);
       if (!next) { S.running = false; } else { Engine.schedule(S.steps, S.index + 1, Date.now()); S.index++; }
       save(); render();
+      if (!next && typeof endTrip === 'function') endTrip();
     }, { className: 'pri' }),
     el('div', { className: 'actions' }, ...[
       typeof modeButton === 'function' ? modeButton(S.index) : null,
@@ -448,7 +454,12 @@ function liveCard() {
       btn(`+${mins(10)}`, () => { s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
       btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
       late > 1 ? btn(t('catchUp'), () => { Engine.catchUp(S.steps, S.index, S.steps.at(-1).planned); save(); render(); }) : null,
-      btn(t('stop'), () => { S.running = false; save(); render(); }, { className: 'danger' })].filter(Boolean)),
+      btn(t('stop'), () => {
+        // Berhenti saat berkunjung: tempat itu tetap dihitung.
+        if (s.kind === 'visit' && typeof record === 'function') record(s);
+        S.running = false; save(); render();
+        if (typeof endTrip === 'function') endTrip();
+      }, { className: 'danger' })].filter(Boolean)),
     typeof gpsText === 'function' && gpsText() !== null ? el('div', { id: 'gpsinfo', className: 'mut', textContent: gpsText() }) : null,
     el('div', { className: 'next', textContent: `${t('next')}: ${next ? tx(next.title) : t('done')}` }),
     s.dest ? el('p', { style: 'margin:8px 0 0' }, el('a', { href: `https://www.google.com/maps/dir/?api=1&destination=${s.dest.lat},${s.dest.lon}&travelmode=${travel}`, target: '_blank', rel: 'noopener', textContent: t('maps') })) : null,
@@ -599,7 +610,7 @@ function decode(text) {
     const time = v => /^\d\d:\d\d$/.test(v) ? v : '';
     const hotel = d.h ? { name: String(d.h[0]).slice(0, 120), lat: Number(d.h[1]), lon: Number(d.h[2]), addr: String(d.h[3] || '').slice(0, 160) } : null;
     if (hotel && !inCity(hotel, c)) return null;
-    const prefs = Object.fromEntries(['mrt', 'bus', 'walk', 'taxi'].map(m => [m, ['prefer', 'ok', 'avoid'].includes(d.f?.[m]) ? d.f[m] : 'ok']));
+    const prefs = Object.fromEntries(['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => [m, ['prefer', 'ok', 'avoid'].includes(d.f?.[m]) ? d.f[m] : m === 'car' ? 'avoid' : 'ok']));
     return { city: c, places, prefs, hotel, fromHotel: !!d.a, toHotel: !!d.b, start: time(d.s) || '09:00', max: time(d.x) };
   } catch { return null; }
 }

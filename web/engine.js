@@ -100,10 +100,12 @@
   }
 
   // prefs: { mrt, bus, walk, taxi } bernilai 'prefer' | 'ok' | 'avoid'.
-  const MODES = ['mrt', 'bus', 'walk', 'taxi'];
+  const MODES = ['mrt', 'bus', 'walk', 'taxi', 'car'];
+  const drive = (a, b) => ({ kind: 'car', minutes: 4 + dist(a, b) * 1.35 / 400 });
   const picks = new Map();
   const live = () => typeof Live !== 'undefined' && !self.claude;
   function choose(a, b, prefs) {
+    if (prefs.car === 'prefer' && walkMin(walkM(a, b)) > 8) return { c: drive(a, b) };
     if (live() && self.cityNow?.()) return { c: Live.estimate(a, b, prefs) };
     const key = [a.lat, a.lon, b.lat, b.lon, ...MODES.map(m => prefs[m])].join();
     if (!picks.has(key)) picks.set(key, pick(a, b, prefs));
@@ -122,7 +124,7 @@
     const min = list => list.reduce((x, y) => y.score < x.score ? y : x);
     const wanted = found.filter(f => prefs[f.c.kind] === 'prefer');
     if (wanted.length) return { c: min(wanted).c };
-    const names = MODES.filter(m => prefs[m] === 'prefer').map(m => ({ mrt: ['MRT', 'MRT'], bus: ['bus', 'bus'], walk: ['jalan kaki', 'walking'], taxi: ['taksi', 'taxi'] })[m]);
+    const names = MODES.filter(m => prefs[m] === 'prefer').map(m => ({ mrt: ['MRT', 'MRT'], bus: ['bus', 'bus'], walk: ['jalan kaki', 'walking'], taxi: ['taksi', 'taxi'], car: ['mobil', 'driving'] })[m]);
     if (found.length) return { c: min(found).c, note: names.length ? [`${names.map(n => n[0]).join('/')} tidak cocok di ruas ini`, `${names.map(n => n[1]).join('/')} does not work for this leg`] : undefined };
     return { c: onFoot, note: ['Tidak ada pilihan lain yang tersedia', 'No other option available'] };
   }
@@ -130,10 +132,11 @@
   // Satu pilihan transportasi tertentu, terlepas dari preferensi; null bila tidak tersedia.
   function option(a, b, mode) {
     if (mode === 'walk') return { kind: 'walk', minutes: walkMin(walkM(a, b)) };
+    if (mode === 'car') return drive(a, b);
     if (mode === 'taxi') return { kind: 'taxi', minutes: 6 + dist(a, b) * 1.35 / 400 };
     return mode === 'mrt' ? bestMRT(a, b, true) : mode === 'bus' ? directBus(a, b) : null;
   }
-  const legOptions = (a, b, prefs) => live() ? Live.options(a, b, prefs) : MODES.filter(m => option(a, b, m)).map(mode => ({ mode, steps: travel(a, b, prefs, mode) }));
+  const legOptions = (a, b, prefs) => live() ? Live.options(a, b, prefs) : MODES.filter(m => (m !== 'car' || prefs.car !== 'avoid') && option(a, b, m)).map(mode => ({ mode, steps: travel(a, b, prefs, mode) }));
 
   // Online untuk semua kota; data bawaan Singapura hanya cadangan.
   function travel(a, b, prefs, mode) {
@@ -145,6 +148,7 @@
     const walk = (title, m, extra = ['', '']) => ({ kind: 'walk', mode: 'walk', m, title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '', color: '#5B6B7F', minutes: walkMin(m) });
     let out;
     if (c.kind === 'walk') out = [walk([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(a, b))];
+    else if (c.kind === 'car') { const km = (dist(a, b) * 1.35 / 1000).toFixed(1); out = [{ kind: 'car', mode: 'car', m: Math.round(dist(a, b) * 1.35), title: [`Berkendara ke ${b.name}`, `Drive to ${b.name}`], detail: [`±${km} km · termasuk parkir`, `±${km} km · parking included`], badge: '', color: '#7C3AED', minutes: Math.ceil(c.minutes) }]; }
     else if (c.kind === 'taxi') out = [{ kind: 'taxi', title: [`Taksi/Grab ke ${b.name}`, `Taxi/Grab to ${b.name}`], detail: ['id', 'en'].map((l, i) => `±${(dist(a, b) * 1.35 / 1000).toFixed(1)} km · ${['tarif cek di aplikasi', 'check fare in the app'][i]}`), badge: '', color: '#2E7D32', minutes: Math.ceil(c.minutes) }];
     else if (c.kind === 'bus') out = [
       walk([`Ke halte ${c.from.name}`, `To bus stop ${c.from.name}`], walkM(a, c.from), [` · kode halte ${c.from.code}`, ` · stop code ${c.from.code}`]),

@@ -13,79 +13,42 @@ const regionName = cc => { try { return new Intl.DisplayNames([li() ? 'en' : 'id
 const CC = () => S.city?.cc || 'SG';
 
 // Catat langkah yang benar-benar diselesaikan.
-function record(step) {
+function record(step, at = Date.now()) {
   if (!step) return;
   S.log ||= []; S.moves ||= [];
-  const at = Date.now();
   if (step.kind === 'visit') {
     const name = String(Array.isArray(step.title) ? step.title[0] : step.title);
-    if (!S.log.some(v => v.name === name && at - v.at < 12 * 3600000)) S.log.push({ at, name, city: S.city?.name || 'Singapore', cc: CC() });
+    if (!S.log.some(v => v.name === name && at - v.at < 12 * 3600000)) S.log.push({ at, name, ...(step.dest && { lat: step.dest.lat, lon: step.dest.lon }), city: S.city?.name || 'Singapore', cc: CC() });
     return;
   }
-  const mode = step.mode || { walk: 'walk', taxi: 'taxi', bus: 'bus', ride: 'train' }[step.kind];
-  if (mode) S.moves.push({ at, mode, m: step.m ?? step.minutes * { walk: 70, bus: 300, train: 550, taxi: 400 }[mode === 'transit' ? 'bus' : mode] ?? 0, min: step.minutes, cc: CC() });
+  const mode = step.mode || { walk: 'walk', taxi: 'taxi', car: 'car', bus: 'bus', ride: 'train' }[step.kind];
+  if (mode) S.moves.push({ at, mode, m: step.m ?? step.minutes * { walk: 70, bus: 300, train: 550, taxi: 400, car: 400 }[mode === 'transit' ? 'bus' : mode] ?? 0, min: step.minutes, cc: CC() });
 }
 
 const back = () => btn(`‹ ${t('profile')}`, openProfile, { className: 'ghost' });
 function openProfile() {
-  const name = el('input', { type: 'text', value: S.me || '', placeholder: t('myName'), onchange: e => { S.me = e.target.value.slice(0, 40); save(); } });
+  const name = el('input', { type: 'text', value: S.me || '', placeholder: t('myName'), oninput: e => { S.me = e.target.value.slice(0, 40).trim(); save(); weatherBar(); } });
   const pair = (label, options, current, set) => el('div', { className: 'pref' }, el('span', { textContent: label }), el('div', { className: 'seg' }, ...options.map(([v, text]) => btn(text, () => { set(v); save(); render(); openProfile(); }, { className: current === v ? 'on' : '' }))));
   sheetBox(t('profile'), name,
     pair(t('units'), [['metric', t('metric')], ['imperial', t('imperial')]], S.units || 'metric', v => { S.units = v; }),
     pair(t('offline'), [[true, t('offOn')], [false, t('offOff')]], !!S.offline, setOffline),
-    ...[[t('newTrip'), onboarding], [t('miles'), showMiles], [t('stamps'), showStamps], [t('budget'), showBudget], [t('info'), showInfo], [t('recap'), showRecap]].map(([label, open]) => btn(label, open, { className: 'mode' })));
+    ...[[t('newTrip'), onboarding], [t('miles'), showMiles], [t('stamps'), showStamps], [t('budget'), showBudget], [t('info'), showInfo], [t('recap'), showRecap]].map(([label, open]) => btn(label, () => open(), { className: 'mode' })));
 }
 async function setOffline(on) {
   S.offline = on; Live.persist();
   if (!('caches' in window) || !location.protocol.startsWith('http') || window.claude) return;
   if (!on) return caches.delete('searah-offline');
   await navigator.serviceWorker.register('sw.js');
-  const files = ['./', 'index.html', ...[...document.scripts].map(s => s.getAttribute('src')).filter(Boolean), 'manifest.webmanifest', 'icon-192.png'];
+  const files = ['./', 'index.html', ...[...document.scripts].map(s => s.getAttribute('src')).filter(Boolean), 'manifest.webmanifest', 'icon-192.png', 'world.js?v=16'];
   (await caches.open('searah-offline')).addAll(files).catch(() => {});
 }
 
 function stats() {
   const sum = (mode, key) => (S.moves || []).filter(m => m.mode === mode).reduce((n, m) => n + (m[key] || 0), 0);
-  return ['walk', 'bus', 'train', 'plane', 'ferry', 'taxi'].map(mode => ({ mode, m: sum(mode, 'm'), min: sum(mode, 'min') }));
+  return ['walk', 'bus', 'train', 'plane', 'ferry', 'taxi', 'car'].map(mode => ({ mode, m: sum(mode, 'm'), min: sum(mode, 'min') }));
 }
-function showMiles(note = '') {
-  const from = el('input', { type: 'text', placeholder: t('fromC') }), to = el('input', { type: 'text', placeholder: t('toC') });
-  const kind = el('select', {}, ...['plane', 'train', 'bus', 'ferry'].map(m => el('option', { value: m, textContent: t(m + 'T') })));
-  const add = async () => {
-    if (!from.value.trim() || !to.value.trim()) return;
-    loading(t('loadPlace'));
-    try {
-      const a = await findCity(from.value.trim()), b = await findCity(to.value.trim());
-      loading(null);
-      if (!a || !b) return showMiles(t('noCity'));
-      const rad = x => x * Math.PI / 180, h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
-      (S.moves ||= []).push({ at: Date.now(), mode: kind.value, m: Math.round(12742000 * Math.asin(Math.sqrt(h))), min: 0, cc: b.cc, trip: `${a.name} → ${b.name}` });
-      save(); showMiles();
-    } catch { loading(null); showMiles(t('netFail')); }
-  };
-  const log = (S.log || []).slice().reverse();
-  sheetBox(t('miles'), back(),
-    el('div', { className: 'stats' }, ...stats().map(s => el('div', {}, el('b', { textContent: kmText(s.m) }), el('small', { textContent: t(s.mode + 'T') + (s.mode === 'walk' && s.min ? ` · ${(s.min / 60).toFixed(1)} ${t('hours')}` : '') })))),
-    el('p', { className: 'mut', textContent: t('estNote') }),
-    el('h3', { textContent: `${t('visited')} (${log.length})` }),
-    ...log.slice(0, 60).map(v => el('div', { className: 'line' }, el('span', { textContent: v.name }), el('small', { textContent: `${v.city} · ${new Date(v.at).toLocaleDateString(li() ? 'en-GB' : 'id-ID')}` }))),
-    log.length ? null : el('p', { className: 'mut', textContent: t('noLog') }),
-    el('h3', { textContent: t('addTravel') }), from, to, kind, btn(t('add2'), add, { className: 'pri wide' }),
-    ...(S.moves || []).filter(m => m.trip).map(m => el('div', { className: 'line' }, el('span', { textContent: m.trip }), el('small', { textContent: `${t(m.mode + 'T')} · ${kmText(m.m)}` }), btn('✕', () => { S.moves.splice(S.moves.indexOf(m), 1); save(); showMiles(); }, { className: 'ghost' }))),
-    note ? el('p', { className: 'warn', textContent: note }) : null);
-}
-
 const ISO = 'AD AE AL AM AR AT AU AZ BA BD BE BG BH BN BR BY CA CH CL CN CO CY CZ DE DK DZ EE EG ES FI FR GB GE GR HK HR HU ID IE IL IN IR IS IT JO JP KE KG KH KR KW KZ LA LB LI LK LT LU LV MA MC MD ME MK MM MN MO MT MV MX MY NL NO NP NZ OM PE PH PK PL PT QA RO RS RU SA SE SG SI SK SM TH TJ TM TN TR TW UA US UZ VA VN ZA'.split(' ');
 const countries = () => [...new Set([...(S.stamps || []), ...(S.log || []).map(v => v.cc), ...(S.moves || []).map(m => m.trip && m.cc)].filter(Boolean))];
-function showStamps() {
-  const list = countries();
-  const pick = el('select', {}, el('option', { value: '', textContent: t('addCountry') }), ...ISO.filter(c => !list.includes(c)).map(c => ({ c, n: regionName(c) })).sort((a, b) => a.n.localeCompare(b.n)).map(x => el('option', { value: x.c, textContent: x.n })));
-  pick.onchange = () => { if (!pick.value) return; (S.stamps ||= []).push(pick.value); save(); showStamps(); };
-  sheetBox(t('stamps'), back(),
-    el('div', { className: 'stamps' }, ...list.map((c, i) => el('div', { className: 'stamp', style: `--tilt:${(i % 5 - 2) * 4}deg;--ink:hsl(${(c.charCodeAt(0) * 37 + c.charCodeAt(1) * 11) % 360} 60% 55%)` }, el('b', { textContent: c }), el('small', { textContent: regionName(c) })))),
-    pick);
-}
-
 function showBudget() {
   const amount = el('input', { type: 'text', inputMode: 'decimal', placeholder: t('amount') });
   const cur = el('input', { type: 'text', value: S.cur || COUNTRY[CC()]?.[0] || 'EUR', placeholder: t('cur'), maxLength: 3 });
@@ -115,7 +78,8 @@ const COUNTRY = {
 function showInfo() {
   const i = COUNTRY[CC()];
   sheetBox(`${t('info')}: ${regionName(CC())}`, back(),
-    ...(i ? ['money', 'plug', 'volt', 'sos'].map((k, n) => el('div', { className: 'line' }, el('span', { textContent: t(k) }), el('b', { textContent: i[n] }))) : []),
+    el('div', { className: 'line' }, el('span', { textContent: t('sos') }), ...(i?.[3] || '112').split(' / ').map(n => el('a', { className: 'call', href: `tel:${n}`, textContent: n }))),
+    ...(i ? ['money', 'plug', 'volt'].map((k, n) => el('div', { className: 'line' }, el('span', { textContent: t(k) }), el('b', { textContent: i[n] }))) : []),
     el('p', { className: 'mut', textContent: t('entry') }));
 }
 

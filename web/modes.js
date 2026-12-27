@@ -1,7 +1,7 @@
 // Pilihan transportasi lain untuk satu ruas perjalanan.
 Object.assign(TEXT, {
   swap: ['Transportasi', 'Transport'], swapT: ['Naik apa?', 'How to get there?'], auto: ['Otomatis (saran app)', 'Automatic (app suggestion)'],
-  mWalk: ['Jalan kaki', 'Walk'], mMrt: ['MRT', 'MRT'], mBus: ['Bus', 'Bus'], mTaxi: ['Taksi/Grab', 'Taxi/Grab'],
+  mWalk: ['Jalan kaki', 'Walk'], mMrt: ['MRT', 'MRT'], mBus: ['Bus', 'Bus'], mTaxi: ['Taksi/Grab', 'Taxi/Grab'], mCar: ['Kendaraan pribadi', 'Private vehicle'],
   minutesShort: ['menit', 'min'], route: ['Rute', 'Route'],
 });
 
@@ -18,7 +18,7 @@ function legMap(i) {
   const key = S.steps[i]?.key, ends = key && legEnds(key);
   if (!ends) return null;
   const kinds = S.steps.filter(s => s.key === key).map(s => s.kind);
-  const travel = kinds.includes('taxi') ? 'driving' : kinds.some(k => k === 'ride' || k === 'bus') ? 'transit' : 'walking';
+  const travel = kinds.includes('taxi') || kinds.includes('car') ? 'driving' : kinds.some(k => k === 'ride' || k === 'bus') ? 'transit' : 'walking';
   const [a, b] = ends.map(p => `${p.lat},${p.lon}`);
   return `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}&travelmode=${travel}`;
 }

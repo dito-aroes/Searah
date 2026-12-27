@@ -18,7 +18,7 @@ const Live = (() => {
   const walkM = (a, b) => Math.round(km(a, b) * 1300 / 10) * 10;
   const point = p => ({ lat: +(+p.lat).toFixed(5), lon: +(+p.lon).toFixed(5), name: String(p.name ?? '') });
   const RAIL = ['RAIL', 'SUBWAY', 'TRAM', 'SUBURBAN', 'REGIONAL_RAIL', 'REGIONAL_FAST_RAIL', 'LONG_DISTANCE', 'HIGHSPEED_RAIL', 'NIGHT_RAIL', 'METRO', 'FUNICULAR', 'CABLE_CAR', 'AERIAL_LIFT'];
-  const keyOf = (a, b, prefs, mode) => [a.lat.toFixed(4), a.lon.toFixed(4), b.lat.toFixed(4), b.lon.toFixed(4), mode || ['mrt', 'bus', 'walk', 'taxi'].map(m => prefs[m][0]).join('')].join();
+  const keyOf = (a, b, prefs, mode) => [a.lat.toFixed(4), a.lon.toFixed(4), b.lat.toFixed(4), b.lon.toFixed(4), mode || ['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => (prefs[m] || 'avoid')[0]).join('')].join();
 
   const walkStep = (title, m, extra = ['', '']) => ({ kind: 'walk', mode: 'walk', m, title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '', color: '#5B6B7F', minutes: Math.max(1, Math.ceil(m / 70)) });
   const onFoot = (a, b) => walkStep([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(a, b));
@@ -26,9 +26,15 @@ const Live = (() => {
     const d = km(a, b) * 1.35;
     return { kind: 'taxi', mode: 'taxi', m: Math.round(d * 1000), title: [`Taksi ke ${b.name}`, `Taxi to ${b.name}`], detail: [`±${d.toFixed(1)} km · perkiraan`, `±${d.toFixed(1)} km · estimate`], badge: '', color: '#C2620C', minutes: Math.ceil(6 + d / 0.4) };
   };
+  const car = (a, b, meters, seconds) => {
+    const d = (meters ?? km(a, b) * 1350) / 1000;
+    return { kind: 'car', mode: 'car', m: Math.round(d * 1000), title: [`Berkendara ke ${b.name}`, `Drive to ${b.name}`], detail: [`±${d.toFixed(1)} km · termasuk parkir`, `±${d.toFixed(1)} km · parking included`], badge: '', color: '#7C3AED', minutes: Math.ceil(4 + (seconds ? seconds / 60 : d / 0.4)) };
+  };
+  const drives = (a, b, prefs, mode) => mode === 'car' || (!mode && prefs.car === 'prefer' && walkM(a, b) > 700);
   // Perkiraan selagi rute online belum ada: dekat jalan kaki, jauh angkutan umum.
   function guess(a, b, prefs, mode) {
     const w = walkM(a, b), d = km(a, b);
+    if (drives(a, b, prefs, mode)) return [car(a, b)];
     if (mode === 'walk' || (!mode && (w <= 700 || (prefs.walk === 'prefer' && w <= 1800)))) return [onFoot(a, b)];
     if (mode === 'taxi' || (!mode && prefs.taxi === 'prefer')) return [taxi(a, b)];
     return [{ kind: 'bus', mode: mode || 'transit', m: Math.round(d * 1300), title: [`Angkutan umum ke ${b.name}`, `Public transport to ${b.name}`], detail: [`±${(d * 1.3).toFixed(1)} km`, `±${(d * 1.3).toFixed(1)} km`], badge: '', color: '#5B6B7F', minutes: Math.ceil(8 + d * 3) }];
@@ -70,6 +76,13 @@ const Live = (() => {
     return out.length ? out : [onFoot(a, b)];
   }
 
+  async function driveRoute(a, b) {
+    const q = new URLSearchParams({ fromPlace: `${a.lat},${a.lon}`, toPlace: `${b.lat},${b.lon}`, transitModes: '', directModes: 'CAR', maxDirectTime: '21600' });
+    const res = await fetch(`${API}?${q}`);
+    if (!res.ok) throw new Error('route ' + res.status);
+    const hit = (await res.json()).direct?.[0];
+    return car(a, b, hit?.legs?.[0]?.distance, hit?.duration);
+  }
   async function ask(job, transit) {
     const q = new URLSearchParams({ fromPlace: `${job.a.lat},${job.a.lon}`, toPlace: `${job.b.lat},${job.b.lon}`, time: new Date(job.at).toISOString(), transitModes: transit.join(','), numItineraries: '6' });
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
@@ -81,6 +94,7 @@ const Live = (() => {
   }
   async function fetchLeg(job) {
     const { a, b, prefs, mode, at, key } = job;
+    if (drives(a, b, prefs, mode)) { cache.set(key, [await driveRoute(a, b)]); return; }
     if (mode === 'walk' || (!mode && walkM(a, b) <= 700)) { cache.set(key, [onFoot(a, b)]); return; }
     if (mode === 'taxi') { cache.set(key, [taxi(a, b)]); return; }
     const want = mode ? [mode] : ['mrt', 'bus'].filter(m => prefs[m] !== 'avoid');
@@ -117,7 +131,7 @@ const Live = (() => {
     if (failed.has(job.key)) { steps[0].alt = [TEXT.estLeg[0], TEXT.estLeg[1]]; return steps.map(s => ({ ...s, dest })); }
     return steps.map(s => ({ ...s, dest, job }));
   }
-  const options = (a, b, prefs) => ['mrt', 'bus', 'walk', 'taxi'].map(mode => ({ mode, steps: travel(a, b, prefs, mode) })).filter(o => o.steps);
+  const options = (a, b, prefs) => ['mrt', 'bus', 'walk', 'taxi', 'car'].filter(m => m !== 'car' || prefs.car !== 'avoid').map(mode => ({ mode, steps: travel(a, b, prefs, mode) })).filter(o => o.steps);
   const estimate = (a, b, prefs) => { const s = guess(a, b, prefs); return { kind: s[0].kind, minutes: s[0].minutes }; };
 
   // Ambil ruas yang masih perkiraan, lalu pasang ke jadwal yang sedang tampil.
