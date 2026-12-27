@@ -9,7 +9,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
 let arranging = false, showPast = false;
 const TEXT = {
-  stay: ['Durasi', 'Duration'], shareAll: ['Semua', 'Everything'], shareRest: ['Dari sekarang', 'From now on'], shareNone: ['Tidak ada tempat tersisa untuk dibagikan.', 'There are no places left to share.'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
+  stay: ['Durasi', 'Duration'], typeStay: ['Atau ketik sendiri (menit)', 'Or type it (minutes)'], useStay: ['Pakai', 'Set'], addedList: ['Sudah ditambahkan', 'Added so far'], planTrip: ['Rencanakan trip (bisa beberapa hari)', 'Plan a trip (one or more days)'], shareAll: ['Semua', 'Everything'], shareRest: ['Dari sekarang', 'From now on'], shareNone: ['Tidak ada tempat tersisa untuk dibagikan.', 'There are no places left to share.'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
   browse: ['Populer · Indoor · Outdoor', 'Popular · Indoor · Outdoor'],
   bestAt: ['terbaik', 'best'], atEnd: ['di akhir', 'last'], imHere: ['Saya di sini', "I'm here"],
   pdf: ['Export PDF (tabel)', 'Export PDF (table)'], colTime: ['Jam', 'Time'], colPlace: ['Tempat', 'Place'], colWay: ['Cara ke sana', 'How to get there'], colDur: ['Lama', 'Stay'],
@@ -31,8 +31,8 @@ const TEXT = {
   sugTitle: ['Saran tempat', 'Suggestions'], wishPh: ['mis. kuliner halal dekat Bugis', 'e.g. halal food near Bugis'],
   ask: ['Tanya', 'Ask'], sample: ['Muat contoh itinerary', 'Load sample itinerary'],
   sure: ['Ketuk lagi untuk mengganti itinerary', 'Tap again to replace your itinerary'],
-  limits: ['Waktu tempuh adalah perkiraan. Bus hanya rute langsung dan jam operasinya tidak dicek. LRT dan Sentosa Express belum masuk.',
-    'Travel times are estimates. Buses are direct routes only and operating hours are not checked. LRT and Sentosa Express are not included.'],
+  limits: ['Waktu tempuh adalah perkiraan. Bus hanya rute langsung dan jam operasinya tidak dicek. LRT belum masuk. Sentosa Express memakai data bawaan, jadi cek jam dan tarif di stasiun.',
+    'Travel times are estimates. Buses are direct routes only and operating hours are not checked. LRT is not included. Sentosa Express uses built-in data, so check hours and fare at the station.'],
   minutes: ['menit', 'minutes'], minutesAt: ['Menit di', 'Minutes at'], up: ['Naikkan', 'Move up'], down: ['Turunkan', 'Move down'], del: ['Hapus', 'Remove'],
   empty: ['Kosong. Tambah tempat, pilih saran, atau muat contoh di bawah.', 'Empty. Add a place, pick a suggestion or load the sample below.'],
   steps: ['langkah · selesai sekitar', 'steps · done around'], begin: ['Mulai perjalanan', 'Start trip'],
@@ -61,7 +61,7 @@ const TEXT = {
   prefTitle: ['Transportasi', 'Transport'], prefHelp: ['Pilih boleh lebih dari satu. "Utamakan" dipakai dulu; kalau tidak cocok, disarankan yang lain. "Hindari" tidak dipakai.', 'Pick as many as you like. "Prefer" is tried first; if it does not fit, another is suggested. "Avoid" is not used.'],
   prefer: ['Utamakan', 'Prefer'], ok: ['Boleh', 'OK'], avoid: ['Hindari', 'Avoid'], mrt: ['MRT', 'MRT'], bus: ['Bus', 'Bus'],
   clear: ['Hapus semua', 'Clear all'], sureClear: ['Yakin hapus?', 'Really clear?'],
-  dupe: ['Sudah ada', 'Already added'], wait: ['Tunggu, masih mencari', 'Please wait, still searching'],
+  dupe: ['Ditambahkan lagi, sebelumnya sudah ada', 'Added again, it was already in the list'], wait: ['Tunggu, masih mencari', 'Please wait, still searching'],
   over: ['Lewat batas jam pulang', 'Past your latest finish'], fit: ['Padatkan kunjungan', 'Shorten visits'],
   dropOne: ['Kalau masih lewat, hapus satu tempat lalu buat jadwal lagi.', 'If it is still over, remove a place and rebuild.'],
   addBtn: ['+ Tambah tempat', '+ Add a place'], close: ['Selesai', 'Done'], settings: ['Pengaturan trip', 'Trip settings'],
@@ -207,6 +207,29 @@ function lookup(text) {
 }
 const has = p => S.places.some(x => norm(x.name) === norm(p.name));
 
+// Lama kunjungan yang wajar menurut jenis tempatnya (menit). Urutan penting: yang khusus lebih dulu.
+const STAYS = [
+  [/universal studios|disney|legoland|theme park|europa.?park|portaventura/i, 480], [/adventure cove|water ?park|waterbom/i, 240], [/sentosa/i, 240],
+  [/singapore zoo|bird ?(paradise|park)|safari park|\bzoo\b|kebun binatang/i, 210], [/night safari/i, 180], [/river wonders|aquarium|oceanarium/i, 150],
+  [/gardens by the bay|louvre|vatican/i, 180], [/museum|muzium|gallery|galleria|galeri|rijks|prado|uffizi/i, 120], [/colosseum|colosseo|alhambra|versailles|sagrada/i, 120],
+  [/jewel|vivo ?city|takashimaya|\bion\b|\bmall\b|shopping|outlet|plaza singapura|bugis junction|bugis\+|orchard road|mustafa|galeries lafayette/i, 120],
+  [/botanic|garden|\bpark\b|taman|beach|pantai|\bpulau\b|island/i, 90], [/chinatown|little india|kampong glam/i, 90],
+  [/temple|masjid|mosque|church|cathedral|basilica|shrine|klenteng|gereja/i, 40], [/hawker|food ?(centre|center|court)|market|pasar|lau pa sat|maxwell/i, 60],
+  [/cafe|café|coffee|kopi|bakery|dessert|cheese|gelato|quiec|tea\b/i, 40], [/restaurant|resto|dining|kitchen|bistro/i, 60],
+  [/barrage|flyer|observation|viewpoint|sky ?deck|tower|eiffel|tunnel/i, 45], [/lane|street|\bst\b|hill|station|merlion|fountain|bridge/i, 40],
+];
+const typicalMin = name => STAYS.find(([rule]) => rule.test(String(name)))?.[1];
+// Hanya mengganti durasi bawaan; durasi yang diisi sendiri dan hotel dibiarkan.
+const withStay = p => p.hotel || (p.min && ![30, 45, 60, 75].includes(p.min)) || p.min === 0 ? p : { ...p, min: typicalMin(p.name) || p.min || 60 };
+// Tempat yang sama boleh masuk lagi; namanya diberi nomor supaya tidak tertukar.
+function numbered(p, list) {
+  if (!list.some(x => norm(x.name) === norm(p.name))) return p;
+  const { fix, last, ...copy } = p, base = String(p.name).replace(/ · \d+$/, '');
+  let n = 2;
+  while (list.some(x => norm(x.name) === norm(`${base} · ${n}`))) n++;
+  return { ...copy, name: `${base} · ${n}` };
+}
+
 let sample = null, canSearch = false, busy = false;
 const inSG = p => p && p.lat > 1.15 && p.lat < 1.48 && p.lon > 103.6 && p.lon < 104.1;
 // Di dalam kota tujuan (±150 km), atau Singapura bila belum memilih kota.
@@ -304,7 +327,7 @@ async function resolve(text) {
 
 function changed() {
   if (S.running && S.steps.length && S.places.length && typeof replan === 'function') return replan();
-  S.steps = []; S.running = false; S.index = 0; save(); render();
+  S.steps = []; S.running = false; S.index = 0; delete S.finished; save(); render();
 }
 
 // Satu pencarian saja dalam satu waktu: ketukan ulang tidak menggandakan daftar.
@@ -315,7 +338,7 @@ function lock(on) {
 async function addLines(lines) {
   if (busy) { msg(t('wait')); return lines; }
   lock(true);
-  const failed = [], dupes = [], added = [];
+  const failed = [], again = [], added = [];
   const todo = lines.map(x => x.trim()).filter(Boolean);
   for (const [n, line] of todo.entries()) {
     const [raw, mins] = line.split('|').map(x => x.trim());
@@ -325,11 +348,14 @@ async function addLines(lines) {
     let p = null;
     try { p = await resolve(name); } catch (e) { msg(askError(e)); failed.push(line); continue; }
     if (!p) { failed.push(line); continue; }
+    p = withStay(p);
     if (mins && !isNaN(+mins)) p.min = +mins;
-    if (has(p)) dupes.push(name); else { S.places.push(p); added.push(`${p.name} — ${whereIs(p)}`); changed(); }
+    if (has(p)) again.push(name);
+    p = numbered(p, S.places);
+    S.places.push(p); added.push(`${p.name} — ${whereIs(p)}`); changed();
   }
   lock(false); render();
-  msg([failed.length ? `${t('notFound')}: ${failed.join(', ')}` : added.length === 1 ? `${t('added')} ${added[0]}` : t('added'), dupes.length ? `${t('dupe')}: ${dupes.join(', ')}` : ''].filter(Boolean).join(' · '));
+  msg([failed.length ? `${t('notFound')}: ${failed.join(', ')}` : added.length === 1 ? `${t('added')} ${added[0]}` : t('added'), again.length ? `${t('dupe')}: ${again.join(', ')}` : ''].filter(Boolean).join(' · '));
   return failed;
 }
 
@@ -366,17 +392,21 @@ function renderList() {
         typeof favButton === 'function' ? el('div', { className: 'wrap', style: 'margin:0 0 10px' }, favButton(p, renderList)) : null,
         typeof bookingField === 'function' && i >= fixed ? bookingField(p.name) : null,
         typeof positionField === 'function' && i >= fixed ? positionField(p.name) : null,
+        stayInput(p.min, n => minutes(n - p.min)),
         el('div', { className: 'wrap' },
           btn('−15', () => minutes(-15)), btn('+15', () => minutes(15)),
           btn('↑', () => move(i, -1), { 'aria-label': t('up') }), btn('↓', () => move(i, 1), { 'aria-label': t('down') }),
           btn(t('remove'), () => { S.places.splice(i, 1); changed(); }, { className: 'danger' }))) : null);
   }));
-  if (!S.places.length) $('list').append(el('div', { className: 'empty' }, el('b', { textContent: t('emptyTitle') }), el('span', { className: 'mut', textContent: t('emptyText') })));
+  // Trip baru (kota, tanggal, beberapa hari) bisa dimulai langsung dari sini.
+  const planTrip = typeof onboarding === 'function' ? btn(t('planTrip'), () => onboarding(), { className: 'swap tint wide', id: 'planTrip' }) : null;
+  if (!S.places.length) $('list').append(el('div', { className: 'empty' }, el('b', { textContent: t('emptyTitle') }), el('span', { className: 'mut', textContent: t('emptyText') }), planTrip || ''));
   else $('list').append(el('div', { className: 'place' }, btn(t('clear'), e => {
     if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = t('sureClear'); return; }
     S.places = []; delete S.backup; changed(); msg('');
   }, { className: 'ghost red', disabled: busy })));
   if (S.places.length > 2) $('list').append(el('p', { className: 'mut', textContent: t('firstHint') }));
+  if (S.places.length && planTrip) $('list').append(planTrip);
   if (S.places.length > 1 && !S.city) $('list').prepend(btn(t(arranging ? 'arranged' : 'arrange'), () => { arranging = !arranging; renderList(); }, { className: 'swap' + (arranging ? ' sel' : '') }));
   const banner = typeof orderBanner === 'function' ? orderBanner() : null;
   if (banner) $('list').prepend(banner);
@@ -414,6 +444,20 @@ function limitWarning(index) {
     el('p', { className: 'mut', textContent: t('dropOne') }));
 }
 
+// Daftar yang sudah masuk, langsung di lembar Tambah tempat.
+function renderAdded() {
+  const done = S.running && typeof openPlaces === 'function' ? openPlaces().start : 0;
+  $('added').replaceChildren(...(S.places.length ? [el('h3', { textContent: `${t('addedList')} (${S.places.length})` })] : []),
+    ...S.places.map((p, i) => el('div', { className: 'line' }, el('span', { textContent: `${i + 1}. ${tx(p.name)}` }),
+      i < done ? el('small', { className: 'mut', textContent: t('visitedMark') })
+        : btn(t('remove'), () => { S.places.splice(i, 1); changed(); }, { className: 'swap danger' }))));
+}
+function stayInput(value, use) {
+  const input = el('input', { type: 'number', inputMode: 'numeric', min: 5, max: 720, value });
+  const apply = () => { const n = Math.round(+input.value); if (n) use(Math.min(720, Math.max(5, n))); };
+  input.onkeydown = e => { if (e.key === 'Enter') apply(); };
+  return el('div', { className: 'stayrow' }, el('label', {}, el('small', { textContent: t('typeStay') }), input), btn(t('useStay'), apply));
+}
 function renderSuggestions() {
   $('sug').replaceChildren(...(S.city ? [] : CITY.suggestions).map(g => el('div', {},
     el('h2', { textContent: tx(g.category) }),
@@ -422,7 +466,7 @@ function renderSuggestions() {
       return btn((has ? '' : '+ ') + p.name, () => {
         const i = S.places.findIndex(x => x.name === p.name);
         if (busy) return;
-        i < 0 ? S.places.push({ ...p }) : S.places.splice(i, 1);
+        i < 0 ? S.places.push(withStay({ ...p })) : S.places.splice(i, 1);
         changed();
       }, { className: has ? 'on' : '' });
     })))));
@@ -434,8 +478,10 @@ function warning(s) {
 }
 function liveCard() {
   const box = $('live');
-  box.hidden = !S.steps.length;
+  const over = typeof showFinished === 'function' && showFinished();
+  box.hidden = !S.steps.length && !over;
   if (box.hidden) return;
+  if (over) return box.replaceChildren(finishedCard());
   if (!S.running) {
     box.replaceChildren(el('div', { className: 'mut', textContent: t('finishAt') }),
       el('div', { className: 'big', textContent: hm(S.steps.at(-1).end) }),
@@ -458,10 +504,10 @@ function liveCard() {
     el('div', { className: 'row' }, el('b', { id: 'left', className: 'grow' }),
       el('span', { textContent: late > 1 ? `${t('late')} ${mins(late)}` : t('ontime'), style: 'color:' + (late > 1 ? '#ffae57' : '#6fd08c') })),
     btn(typeof advanceLabel === 'function' ? advanceLabel() : t('advance'), () => {
+      if (!next) return askFinish();
       if (typeof record === 'function') record(s);
-      if (!next) { S.running = false; } else { Engine.schedule(S.steps, S.index + 1, Date.now()); S.index++; }
+      Engine.schedule(S.steps, S.index + 1, Date.now()); S.index++;
       save(); render();
-      if (!next && typeof endTrip === 'function') endTrip();
     }, { className: 'pri' }),
     el('div', { className: 'actions' }, ...[
       typeof stationButton === 'function' ? stationButton(S.index) : null,
@@ -475,12 +521,7 @@ function liveCard() {
       btn(`+${mins(10)}`, () => { if (s.kind === 'visit') return setDuration(S.index, s.minutes + 10); s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
       btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
       late > 1 ? btn(t('catchUp'), () => { Engine.catchUp(S.steps, S.index, S.steps.at(-1).planned); save(); render(); }) : null,
-      btn(t('stop'), () => {
-        // Berhenti saat berkunjung: tempat itu tetap dihitung.
-        if (s.kind === 'visit' && typeof record === 'function') record(s);
-        S.running = false; save(); render();
-        if (typeof endTrip === 'function') endTrip();
-      }, { className: 'danger' })].filter(Boolean)),
+      btn(t('stop'), () => askFinish(), { className: 'danger' })].filter(Boolean)),
     typeof gpsText === 'function' && gpsText() !== null ? el('div', { id: 'gpsinfo', className: 'mut', textContent: gpsText() }) : null,
     el('div', { className: 'next', textContent: `${t('next')}: ${next ? tx(next.title) : t('done')}` }),
     s.dest ? el('p', { style: 'margin:8px 0 0' }, el('a', { href: `https://www.google.com/maps/dir/?api=1&destination=${s.dest.lat},${s.dest.lon}&travelmode=${travel}`, target: '_blank', rel: 'noopener', textContent: t('maps') })) : null,
@@ -514,7 +555,8 @@ function render() {
   $('go').hidden = S.tab !== 'go';
   $('t-plan').className = S.tab === 'plan' ? 'on' : '';
   $('t-go').className = S.tab === 'go' ? 'on' : '';
-  renderSettings(); renderList(); renderSuggestions(); liveCard();
+  renderSettings(); renderList(); renderSuggestions(); renderAdded(); liveCard();
+  $('late').replaceChildren((typeof lateCard === 'function' && lateCard()) || '');
   if (typeof weatherBar === 'function') weatherBar();
   if (typeof showIncoming === 'function' && !$('incoming').hidden) showIncoming();
   $('steps').replaceChildren(...S.steps.map((s, i) => el('div', { className: ['step', s.kind, S.running && i < S.index ? 'done' : '', S.running && i === S.index ? 'now' : ''].join(' ') },
@@ -538,7 +580,7 @@ function render() {
   }
   if (typeof dayBar === 'function') { dayBar(); mealCard(); }
   if (typeof Live !== 'undefined' && S.steps.length) setTimeout(Live.refine, 0);
-  if (!S.steps.length) $('steps').append(el('div', { className: 'empty' }, el('span', { className: 'mut', textContent: t('noPlan') })));
+  if (!S.steps.length && !(typeof showFinished === 'function' && showFinished())) $('steps').append(el('div', { className: 'empty' }, el('span', { className: 'mut', textContent: t('noPlan') })));
 }
 
 function setLang(lang) {
@@ -582,6 +624,7 @@ $('opt').onclick = () => {
 };
 $('make').onclick = () => {
   if (typeof Live !== 'undefined') Live.retry();
+  delete S.finished;
     const at = atTime;
   S.steps = Engine.plan(route().map(withHours), at(S.start), S.prefs, S.via);
   // Batas sebelum jam mulai berarti lewat tengah malam.
@@ -602,7 +645,7 @@ $('ask').onclick = async () => {
     const r = await askClaude(`Suggest up to 6 places in Singapore for this request: ${JSON.stringify(wish)}. Current itinerary: ${S.places.map(p => p.name).join(', ') || 'empty'}; prefer places near it and not already in it. Reply with JSON only: an array of {"name":"","lat":0,"lon":0,"min":60,"note":"one short ${li() ? 'English' : 'Indonesian'} sentence; say if hours or location are unsure"}.`);
     const list = (Array.isArray(r) ? r : []).map(x => ({ name: String(x.name || ''), lat: +x.lat, lon: +x.lon, min: +x.min || 60, note: String(x.note || '') })).filter(p => p.name && inSG(p));
     $('ideas').replaceChildren(...list.map(p => el('div', { className: 'place' }, el('b', { textContent: p.name }), el('div', { className: 'mut', textContent: p.note }),
-      btn(t('addOne'), e => { if (busy) return; if (!has(p)) { S.places.push(p); changed(); } e.target.disabled = true; e.target.textContent = t('addedOne'); }))));
+      btn(t('addOne'), e => { if (busy) return; if (!has(p)) { S.places.push(withStay(p)); changed(); } e.target.disabled = true; e.target.textContent = t('addedOne'); }))));
     if (!list.length) $('ideas').textContent = t('noIdeas');
   } catch (e) { $('ideas').textContent = askError(e); }
   $('ask').disabled = false;
@@ -752,15 +795,17 @@ if (window.visualViewport) {
   view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit();
 }
 
-// Saat mencari, lembar memenuhi area di atas keyboard dan isian lain disembunyikan, supaya hasilnya kelihatan.
-// Kelasnya dibiarkan sampai lembar ditutup: kalau dilepas saat keyboard turun, hasil yang sedang diketuk bergeser.
-{
-  const sheetEl = $('d-mode');
-  sheetEl.addEventListener('focusin', e => {
-    if (e.target.type !== 'search') return;
-    // Ditunda sampai ketukan selesai, supaya letaknya tidak bergeser di bawah jari.
-    setTimeout(() => { if (!sheetEl.open) return; sheetEl.classList.add('typing'); e.target.scrollIntoView({ block: 'start' }); }, 300);
+// Selama mengetik, lembar memenuhi area di atas keyboard dan kolom yang aktif digeser ke atas, di kolom mana pun.
+// Kelasnya dibiarkan sampai lembar ditutup: kalau dilepas saat keyboard turun, tombol yang sedang diketuk bergeser.
+for (const sheetEl of document.querySelectorAll('dialog')) {
+  const typable = e => e.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=date]):not([type=time]):not([type=datetime-local]):not([type=file])');
+  const reveal = e => { if (sheetEl.open && document.activeElement === e) e.scrollIntoView({ block: 'start' }); };
+  sheetEl.addEventListener('focusin', ({ target }) => {
+    if (!typable(target)) return;
+    // Ditunda sampai ketukan selesai, supaya letaknya tidak bergeser di bawah jari. Diulang setelah keyboard iPhone naik penuh.
+    setTimeout(() => { if (!sheetEl.open) return; sheetEl.classList.add('typing'); reveal(target); }, 300);
+    setTimeout(() => reveal(target), 700);
   });
   sheetEl.addEventListener('close', () => sheetEl.classList.remove('typing'));
-  new MutationObserver(() => { if (!sheetEl.querySelector('input[type=search]')) sheetEl.classList.remove('typing'); }).observe(sheetEl, { childList: true });
+  new MutationObserver(() => { if (!sheetEl.querySelector('input, textarea')) sheetEl.classList.remove('typing'); }).observe(sheetEl, { childList: true });
 }

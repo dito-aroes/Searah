@@ -54,7 +54,7 @@ function uniquePlace(place) {
 
 // Sisipkan tempat baru ke bagian yang belum dijalani. `k` = indeks di bagian itu; null = paling hemat jarak.
 function insertPlace(place, k) {
-  place = uniquePlace(place);
+  place = uniquePlace(withStay(place));
   const { origin, places, start } = openPlaces();
   if (k == null) {
     const end = S.hotel && S.toHotel ? S.hotel : null;
@@ -99,7 +99,7 @@ function goNow(place) {
   const s = S.steps[S.index], { places, start } = openPlaces();
   const current = S.places.find(p => String(p.name) === String(s.title));
   const left = Math.max(5, Math.round((s.end - Date.now()) / MIN));
-  const added = uniquePlace(place);
+  const added = uniquePlace(withStay(place));
   const { stick, ...again } = uniquePlace({ ...current, min: left });
   keepOriginal();
   s.minutes = Math.max(0, Math.round((Date.now() - s.start) / MIN)); s.end = Date.now();

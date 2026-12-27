@@ -10,7 +10,7 @@ Object.assign(TEXT, {
 // Langkah naik kendaraan yang sedang atau akan dijalani pada ruas ini.
 function rideAhead(i) {
   const key = S.steps[i]?.key;
-  return key ? S.steps.slice(i).find(s => s.key === key && ['ride', 'bus', 'transfer'].includes(s.kind)) : null;
+  return key ? S.steps.slice(i).find(s => s.key === key && !s.own && ['ride', 'bus', 'transfer'].includes(s.kind)) : null;
 }
 function stationButton(i) {
   const ride = S.running && i === S.index && rideAhead(i);

@@ -65,18 +65,37 @@ a{color:var(--brand)}
 #top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px}
 #top header{margin-bottom:10px}
 .past{width:100%;margin:0 0 12px}
+.latecard{border:1px solid #f2bd3d}.latecard>b{color:#f2bd3d}.latecard p{margin:6px 0 0}
+.stayrow{display:flex;gap:8px;align-items:flex-end;margin:6px 0 10px}.stayrow label{flex:1;min-width:0}.stayrow small{display:block;color:var(--mut)}.stayrow input{width:100%;box-sizing:border-box;font-size:16px;background:var(--soft);border:0;border-radius:12px;padding:11px 13px;color:inherit;margin-top:4px}.stayrow button{flex:none;min-height:44px}
+#added{margin-bottom:12px}#added h3{font-size:14px;color:var(--mut);margin:4px 0}#added .line{display:flex;align-items:center;justify-content:space-between;gap:10px}#added .line span{min-width:0;overflow-wrap:anywhere}#added .line button{flex:none;margin:0}
+#d-mode label.own{display:block;margin-top:8px}label.own small{color:var(--mut)}#d-mode .own textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;background:var(--soft);border:0;border-radius:12px;padding:11px 13px;color:inherit;margin-top:4px}
+#planTrip{display:block;width:100%;margin:14px 0 0;min-height:46px}
+.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+.donemark{display:flex;justify-content:center;margin:18px 0 6px;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.donemark svg{width:120px;height:120px;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.donemark circle{stroke:#2cc3ad;stroke-width:8;stroke-dasharray:327;stroke-dashoffset:327;animation:draw .7s .1s ease forwards}
+.donemark path{stroke:#f2bd3d;stroke-width:10;stroke-dasharray:80;stroke-dashoffset:80;animation:draw .4s .65s ease forwards}
+.donetitle{text-align:center;font-size:26px;margin:8px 0 2px;animation:rise .5s .3s both}
+.donelist{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}
+.donelist span{background:var(--soft);border-radius:999px;padding:6px 12px;font-size:13px;animation:rise .4s both}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.donemark,.donetitle,.donelist span{animation:none}.donemark circle,.donemark path{animation:none;stroke-dashoffset:0}}
 .booking select.stick{width:100%;font-size:16px;background:var(--soft);border:0;border-radius:12px;padding:11px 13px;color:inherit;margin-top:6px}
 #d-mode .mode small.been{color:#ffae57}
 .actions .wide{grid-column:1/-1}
-#d-mode.typing{position:fixed;top:var(--vt,0px);bottom:auto;margin:0 auto;height:var(--vh,100dvh);max-height:var(--vh,100dvh);border-radius:0;padding-top:calc(10px + env(safe-area-inset-top))}
+dialog.typing{position:fixed;top:var(--vt,0px);bottom:auto;margin:0 auto;height:var(--vh,100dvh);max-height:var(--vh,100dvh);border-radius:0;padding-top:calc(10px + env(safe-area-inset-top))}
 #d-mode.typing .cats,#d-mode.typing:has(input[type=search]:not(:placeholder-shown)) :is(.quick,.quickTitle){display:none}
-#d-mode input[type=search]{scroll-margin-top:10px}
+dialog :is(input,textarea){scroll-margin-top:12px}
+/* Ruang kosong di bawah supaya kolom paling bawah pun bisa digeser ke atas keyboard. */
+dialog.typing::after{content:'';display:block;height:45vh}
 .incomingActions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 #live button:disabled{opacity:.35}
 .payrow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.payrow small{display:block;color:var(--mut);margin-top:2px}
 .can{flex:none;font-size:12px;font-weight:700;border-radius:7px;padding:3px 9px;background:var(--soft)}.can.yes{color:#2cc3ad}.can.partly{color:#f2bd3d}.can.no{color:var(--mut)}
 .howto{margin:0 0 12px}.howto ol,ul.howto{padding-left:20px;margin:6px 0}.howto li{margin:4px 0;line-height:1.45}
-dialog:not(.full){margin-bottom:var(--kb,0px);max-height:min(88vh,calc(var(--vh,100vh) - 12px))}
+dialog:not(.full):not(.typing){margin-bottom:var(--kb,0px);max-height:min(88vh,calc(var(--vh,100vh) - 12px))}
 .quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quickTitle{margin:4px 0 6px;font-size:13px}
 .embassy{margin:0 0 12px}.embassy p{margin:4px 0}.embassy a.contact{color:var(--fg);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);overflow-wrap:anywhere;text-align:right}#d-mode>div select{width:100%}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;height:46px;line-height:22px;font-size:16px;text-align:left;overflow:hidden}
@@ -240,6 +259,7 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 </section>
 
 <section id="go" hidden>
+  <div id="late"></div>
   <div id="live" hidden></div>
   <div id="meals" class="card" hidden></div>
   <div id="steps"></div>
@@ -255,6 +275,7 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <div class="row"><input id="name" class="grow" list="known" data-p="namePh"><button id="add" class="pri" type="button" data-t="add">Tambah</button></div>
   <datalist id="known"></datalist>
   <p class="mut" id="msg" role="status"></p>
+  <div id="added"></div>
   <button id="pick" type="button" style="width:100%" data-t="browse">Populer · Indoor · Outdoor</button>
   <details><summary data-t="paste">Tempel banyak sekaligus</summary>
     <textarea id="paste" data-p="pastePh" rows="6"></textarea>
@@ -294,26 +315,28 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=37"></script>
-<script src="hours.js?v=37"></script>
-<script src="engine.js?v=37"></script>
-<script src="app.js?v=37"></script>
-<script src="modes.js?v=37"></script>
-<script src="notify.js?v=37"></script>
-<script src="gps.js?v=37"></script>
-<script src="weather.js?v=37"></script>
-<script src="here.js?v=37"></script>
-<script src="order.js?v=37"></script>
-<script src="export.js?v=37"></script>
-<script src="places.js?v=37"></script>
-<script src="live.js?v=37"></script>
-<script src="station.js?v=37"></script>
-<script src="trip.js?v=37"></script>
-<script src="profile.js?v=37"></script>
-<script src="journey.js?v=37"></script>
-<script src="more.js?v=37"></script>
-<script src="ride.js?v=37"></script>
-<script src="update.js?v=37"></script>
+<script src="data.js?v=43"></script>
+<script src="hours.js?v=43"></script>
+<script src="engine.js?v=43"></script>
+<script src="app.js?v=43"></script>
+<script src="modes.js?v=43"></script>
+<script src="notify.js?v=43"></script>
+<script src="gps.js?v=43"></script>
+<script src="weather.js?v=43"></script>
+<script src="here.js?v=43"></script>
+<script src="order.js?v=43"></script>
+<script src="export.js?v=43"></script>
+<script src="places.js?v=43"></script>
+<script src="live.js?v=43"></script>
+<script src="station.js?v=43"></script>
+<script src="trip.js?v=43"></script>
+<script src="profile.js?v=43"></script>
+<script src="journey.js?v=43"></script>
+<script src="more.js?v=43"></script>
+<script src="ride.js?v=43"></script>
+<script src="finish.js?v=43"></script>
+<script src="late.js?v=43"></script>
+<script src="update.js?v=43"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>

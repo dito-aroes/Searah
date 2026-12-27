@@ -3,7 +3,9 @@ Object.assign(TEXT, {
   start: ['Mulai trip', 'Start trip'], emergency: ['Darurat', 'Emergency'], countryInfo: ['Info negara', 'Country info'], runningNote: ['Ada trip yang sedang berjalan. Kalau kota atau daftar tempat diganti, trip ini diakhiri dan ringkasannya disimpan.', 'A trip is running. Changing the city or the places ends it and saves its summary.'],
   endFirst: ['Trip berjalan akan diakhiri dan ringkasannya disimpan. Ketuk sekali lagi.', 'The running trip will end and its summary will be saved. Tap again.'], onText: ['Aktif', 'On'], offText: ['Nonaktif', 'Off'], newTrip: ['Trip baru', 'New trip'], whereTo: ['Mau jelajah di mana?', 'Where do you want to explore?'], nearMe: ['Di sekitarku', 'Near me'], cityPh: ['Kota, misalnya Paris', 'City, e.g. Paris'],
   howGo: ['Transportasi pilihan', 'Preferred transport'], howLong: ['Berapa hari?', 'How many days?'], meals: ['Saran makan', 'Meal suggestions'], breakfast: ['Sarapan', 'Breakfast'], lunch: ['Makan siang', 'Lunch'], dinner: ['Makan malam', 'Dinner'],
-  general: ['Umum', 'General'], halal: ['Halal', 'Halal'], autoFill: ['Isi otomatis dengan tempat populer', 'Fill with popular places'], startDate: ['Mulai tanggal', 'Start date'], go2: ['Susun', 'Build'], skipNow: ['Nanti saja', 'Not now'],
+  general: ['Umum', 'General'], halal: ['Halal', 'Halal'], autoFill: ['Itinerary-nya', 'Your itinerary'], fillAuto: ['Buatkan otomatis', 'Make it for me'], fillOwn: ['Tulis sendiri', 'Write my own'],
+  autoNote: ['Diisi tempat populer, sekitar 4 per hari, satu kawasan per hari.', 'Filled with popular places, about 4 a day, one area per day.'], ownNote: ['Satu tempat per baris. Boleh dikosongkan dan diisi nanti.', 'One place per line. You can leave a day empty and fill it later.'],
+  ownPh: ['Gardens by the Bay\nChinatown\nHaji Lane', 'Gardens by the Bay\nChinatown\nHaji Lane'], lookingUp: ['Mencari tempatmu', 'Looking up your places'], notAdded: ['Tidak ketemu, tambahkan manual', 'Not found, add these yourself'], startDate: ['Mulai tanggal', 'Start date'], go2: ['Susun', 'Build'], skipNow: ['Nanti saja', 'Not now'],
   replaceTrip: ['Daftar tempat dan jadwal sekarang akan diganti. Ketuk sekali lagi.', 'Your current places and schedule will be replaced. Tap again.'], day: ['Hari', 'Day'], noCity: ['Kota tidak ditemukan', 'City not found'],
   netFail: ['Tidak bisa mengambil data. Cek koneksi lalu coba lagi.', 'Could not fetch data. Check your connection and try again.'], findMeal: ['Cari', 'Find'], near2: ['dekat', 'near'], noFood: ['Belum ketemu di sekitar situ.', 'Nothing found around there.'],
   halalNote: ['Data dari OpenStreetMap, belum tentu lengkap. Cek sertifikat halal di tempat.', 'Data from OpenStreetMap and may be incomplete. Check the halal certificate on site.'], mealIn: ['sudah ada di jadwal', 'already planned'],
@@ -60,7 +62,7 @@ function setDays(count) {
 
 const setup = {};
 function onboarding() {
-  Object.assign(setup, { city: S.city || null, label: S.city?.name || 'Singapore', days: S.trip?.days.length || 1, prefs: { ...S.prefs }, meals: { on: [], halal: false, ...S.meals }, auto: false, date: tripDate(), armed: false, ...setup.keep });
+  Object.assign(setup, { city: S.city || null, label: S.city?.name || 'Singapore', days: S.trip?.days.length || 1, prefs: { ...S.prefs }, meals: { on: [], halal: false, ...S.meals }, auto: false, texts: [], date: tripDate(), armed: false, ...setup.keep });
   drawSetup();
 }
 function drawSetup(note = '') {
@@ -94,17 +96,21 @@ function drawSetup(note = '') {
         setTimeout(() => setCity(async () => { const at = await hereNow(); return cityFrom(await osm(`reverse?accept-language=en&zoom=10&lat=${at.lat}&lon=${at.lon}`), t('nearMe')); }));
       }),
       note ? el('p', { className: 'warn', textContent: note }) : null),
-    group(t('howGo'), grid(3, ['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => [m, t(m), m]), m => setup.prefs[m] === 'prefer', m => { setup.prefs[m] = setup.prefs[m] === 'prefer' ? (m === 'car' ? 'avoid' : 'ok') : 'prefer'; })),
     group(t('howLong'), el('div', { className: 'pair' }, el('div', { className: 'stepper' }, btn('−', () => step(-1)), el('b', { textContent: setup.days }), btn('+', () => step(1))), el('label', {}, el('small', { textContent: t('startDate') }), date))),
+    group(t('autoFill'), grid(2, [[true, t('fillAuto')], [false, t('fillOwn')]], v => setup.auto === v, v => { setup.auto = v; }),
+      el('p', { className: 'mut', textContent: t(setup.auto ? 'autoNote' : 'ownNote') }),
+      ...(setup.auto ? [] : Array.from({ length: setup.days }, (_, i) => el('label', { className: 'own' }, el('small', { textContent: `${t('day')} ${i + 1}` }),
+        el('textarea', { rows: 3, placeholder: i ? '' : t('ownPh'), value: setup.texts[i] || '', oninput: e => { setup.texts[i] = e.target.value; setup.armed = false; } }))))),
+    group(t('howGo'), grid(3, ['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => [m, t(m), m]), m => setup.prefs[m] === 'prefer', m => { setup.prefs[m] = setup.prefs[m] === 'prefer' ? (m === 'car' ? 'avoid' : 'ok') : 'prefer'; })),
     group(t('meals'), grid(3, Object.keys(MEALS).map(m => [m, t(m)]), m => setup.meals.on.includes(m), m => { setup.meals.on = setup.meals.on.includes(m) ? setup.meals.on.filter(x => x !== m) : [...setup.meals.on, m]; }),
       grid(2, [[false, t('general')], [true, t('halal')]], v => setup.meals.halal === v, v => { setup.meals.halal = v; })),
-    group(t('autoFill'), grid(2, [[true, t('onText')], [false, t('offText')]], v => setup.auto === v, v => { setup.auto = v; })),
     btn(t('go2'), finishSetup, { className: 'pri wide' }),
     btn(t('skipNow'), () => { S.onboarded = true; save(); $('d-mode').close(); }, { className: 'ghost wide' }));
 }
 async function finishSetup() {
   const moved = (setup.city?.name || '') !== (S.city?.name || '');
-  const losing = (moved || setup.auto) && (S.places.length || S.trip?.days.some(d => d.places?.length));
+  const own = !setup.auto && setup.texts.slice(0, setup.days).some(x => x?.trim());
+  const losing = (moved || setup.auto || own) && (S.places.length || S.trip?.days.some(d => d.places?.length));
   if (losing && !setup.armed) { setup.armed = true; return drawSetup(t(S.running ? 'endFirst' : 'replaceTrip')); }
   const center = setup.city || (S.hotel && !moved ? S.hotel : { lat: 1.2903, lon: 103.8515 });
   let filled = null;
@@ -112,9 +118,33 @@ async function finishSetup() {
     loading(t('loadPlace'));
     try {
       const list = setup.city ? await Live.sights(center) : CATALOG.filter(c => c[6]).concat(CATALOG.filter(c => !c[6])).map(([name, lat, lon]) => ({ name, lat, lon, min: 75, note: '' }));
-      filled = spread(list, center, setup.days);
+      filled = spread(list.map(withStay), center, setup.days);
     } catch { loading(null); return drawSetup(t('netFail')); }
     loading(null);
+  }
+  const failed = [];
+  if (own) {
+    // Kota tujuan dipakai dulu untuk mencari; dikembalikan lagi sebelum jadwal lama disimpan.
+    const current = S.city;
+    S.city = setup.city;
+    loading(t('lookingUp'));
+    filled = [];
+    for (let i = 0; i < setup.days; i++) {
+      const places = [];
+      for (const line of (setup.texts[i] || '').split('\n').map(x => x.trim()).filter(Boolean)) {
+        let p = null;
+        try { p = await resolve(line.split('|')[0].trim()); } catch { /* dicatat sebagai tidak ketemu */ }
+        if (!p) failed.push(line);
+        else {
+          const [name, typed] = line.split('|').map(x => x.trim());
+          places.push(numbered(+typed ? { ...p, name, min: +typed } : withStay(p), places));
+        }
+      }
+      filled.push({ places });
+    }
+    S.city = current;
+    loading(null);
+    if (!filled.some(d => d.places.length)) return drawSetup(`${t('notAdded')}: ${failed.join(', ')}`);
   }
   const ending = losing && S.running;
   const changedWay = JSON.stringify(S.prefs) !== JSON.stringify(setup.prefs);
@@ -128,6 +158,10 @@ async function finishSetup() {
   applyModeNames(); S.tab = 'plan'; save(); $('d-mode').close(); render(); scrollTo(0, 0);
   if (!moved && !filled && changedWay && S.steps.length) { if (S.running) replan(); else $('make').onclick(); }
   if (ending && S.history?.[0]) showSummary(S.history[0]);
+  delete S.finished;
+  msg(failed.length ? `${t('notAdded')}: ${failed.join(', ')}` : '');
+  setup.texts = [];
+  render();
 }
 
 function dayBar() {

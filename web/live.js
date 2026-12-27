@@ -18,7 +18,7 @@ const Live = (() => {
   const walkM = (a, b) => Math.round(km(a, b) * 1300 / 10) * 10;
   const point = p => ({ lat: +(+p.lat).toFixed(5), lon: +(+p.lon).toFixed(5), name: String(p.name ?? '') });
   const RAIL = ['RAIL', 'SUBWAY', 'TRAM', 'SUBURBAN', 'REGIONAL_RAIL', 'REGIONAL_FAST_RAIL', 'LONG_DISTANCE', 'HIGHSPEED_RAIL', 'NIGHT_RAIL', 'METRO', 'FUNICULAR', 'CABLE_CAR', 'AERIAL_LIFT'];
-  const keyOf = (a, b, prefs, mode) => ['r2', a.lat.toFixed(4), a.lon.toFixed(4), b.lat.toFixed(4), b.lon.toFixed(4), mode || ['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => (prefs[m] || 'avoid')[0]).join('')].join();
+  const keyOf = (a, b, prefs, mode) => ['r3', a.lat.toFixed(4), a.lon.toFixed(4), b.lat.toFixed(4), b.lon.toFixed(4), mode || ['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => (prefs[m] || 'avoid')[0]).join('')].join();
 
   const walkStep = (title, m, extra = ['', '']) => ({ kind: 'walk', mode: 'walk', m, title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '', color: '#5B6B7F', minutes: Math.max(1, Math.ceil(m / 70)) });
   const onFoot = (a, b) => walkStep([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(a, b));
@@ -108,8 +108,39 @@ const Live = (() => {
   const WAIT = 45 * 60000, NO_SERVICE = ['Transum tidak beroperasi di jam ini', 'No public transport at this hour'];
   // `okAt` = jam yang dipakai saat rute ini dicek; kalau jadwal bergeser jauh, dicek ulang.
   const keep = (job, steps) => cache.set(job.key, steps.map(s => ({ ...s, okAt: job.at })));
+  // Sentosa Express tidak ada di sumber data, jadi dipasang sendiri. Koordinat stasiun perkiraan; tiket S$4 dari VivoCity, gratis di dalam pulau dan saat pulang.
+  const GATE = { name: 'VivoCity (Sentosa Station)', lat: 1.2646, lon: 103.8222 };
+  const ISLAND = [{ name: 'Resorts World', lat: 1.2552, lon: 103.8222 }, { name: 'Imbiah', lat: 1.254, lon: 103.8176 }, { name: 'Beach', lat: 1.2512, lon: 103.819 }];
+  const onSentosa = p => p.lat > 1.238 && p.lat < 1.2597 && p.lon > 103.8 && p.lon < 103.855;
+  const seStop = p => [...ISLAND].sort((x, y) => km(x, p) - km(y, p))[0];
+  function monorail(job) {
+    const { a, b, prefs, mode, at } = job;
+    if (!inSG() || (mode && mode !== 'mrt') || (!mode && prefs.mrt === 'avoid') || drives(a, b, prefs, mode) || walkM(a, b) <= 700) return null;
+    if (new Date(at).getHours() < 7) return null;
+    const from = onSentosa(a), to = onSentosa(b);
+    if (!from && !to) return null;
+    const on = from ? seStop(a) : GATE, off = to ? seStop(b) : GATE;
+    return on === off ? null : { on, off, free: from };
+  }
+  async function viaMonorail(job, { on, off, free }) {
+    const { a, b, at } = job;
+    // Ruas ke dan dari stasiun monorel dicari seperti biasa, jadi dari jauh tetap bisa naik MRT dulu.
+    const part = async (from, to) => {
+      if (walkM(from, to) <= 700) return [onFoot(from, to)];
+      const sub = { ...want(from, to, job.prefs, undefined), at };
+      await fetchLeg(sub);
+      return cache.get(sub.key)?.map(({ okAt, ...s }) => s) || [onFoot(from, to)];
+    };
+    const fare = free ? ['gratis', 'free'] : ['tiket masuk S$4', 'S$4 entry'];
+    const ride = { kind: 'ride', mode: 'train', own: true, m: walkM(on, off), badge: 'SE', color: '#E4572E', minutes: 5 + Math.round(km(on, off) * 2),
+      title: [`Sentosa Express → turun ${off.name}`, `Sentosa Express → alight at ${off.name}`],
+      detail: ['id', 'en'].map((lang, k) => [`${k ? 'From' : 'Dari'} ${on === GATE ? (k ? 'Sentosa Station, VivoCity level 3' : 'Sentosa Station, level 3 VivoCity') : on.name}`, k ? 'every 5–8 min, 07:00–24:00' : 'tiap 5–8 menit, 07.00–24.00', fare[k]].join(' · ')) };
+    keep(job, [...await part(a, on), ride, ...await part(off, b)]);
+  }
   async function fetchLeg(job) {
     const { a, b, prefs, mode, at, key } = job;
+    const se = monorail(job);
+    if (se) return viaMonorail(job, se);
     if (drives(a, b, prefs, mode)) { cache.set(key, [await driveRoute(a, b)]); return; }
     if (mode === 'walk' || (!mode && walkM(a, b) <= 700)) { cache.set(key, [onFoot(a, b)]); return; }
     if (mode === 'taxi') { cache.set(key, [taxi(a, b)]); return; }
@@ -182,7 +213,7 @@ const Live = (() => {
   function travel(a, b, prefs, mode) {
     const job = want(a, b, prefs, mode), found = cache.get(job.key);
     const dest = { lat: b.lat, lon: b.lon };
-    if (found) return found.map(s => ({ ...s, dest, ...((s.dep || s.okAt) && { req: job }) }));
+    if (found) return found.map(s => ({ ...s, dest, ...(!s.own && (s.dep || s.okAt) && { req: job }) }));
     // Cadangan: data bawaan Singapura.
     if (!S.city && failed.has(job.key)) return null;
     const steps = guess(job.a, job.b, prefs, mode);

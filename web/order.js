@@ -201,9 +201,11 @@ function optimiseNow() {
 }
 // Lompat ke satu tujuan bila lupa menekan lanjut: jam sesudahnya dihitung dari sekarang.
 function jumpTo(i) {
+  S.tripStart ||= Date.now();
   if (S.running && i > S.index && typeof record === 'function') record(S.steps[S.index]);
   delete S.steps[i].warned;
   Engine.schedule(S.steps, i, Date.now());
+  S.tripStart ||= Date.now();
   S.index = i; S.running = true; save(); render(); scrollTo(0, 0);
 }
 // Ubah lama kunjungan saat perjalanan berjalan. `replan` = ubah rencana, bukan molor.
@@ -225,7 +227,8 @@ function editDuration(i) {
   d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: `${t('stay')} · ${tx(step.title)}` }), btn('✕', () => d.close(), { className: 'ghost' })),
     el('p', { className: 'duration' }, mins(step.minutes), el('small', { textContent: `${hm(step.start)} – ${hm(step.end)}` })),
     el('div', { className: 'grid', style: '--cols:4' }, ...[-15, -5, 5, 15].map(n => btn(`${n > 0 ? '+' : '−'}${Math.abs(n)}`, () => set(step.minutes + n)))),
-    el('div', { className: 'grid', style: '--cols:3' }, ...[15, 30, 45, 60, 90, 120].map(n => btn(mins(n), () => set(n), { className: 'pick' + (step.minutes === n ? ' on' : '') }))),
+    el('div', { className: 'grid', style: '--cols:3' }, ...[15, 30, 45, 60, 90, 120, 180, 240, 480].map(n => btn(mins(n), () => set(n), { className: 'pick' + (step.minutes === n ? ' on' : '') }))),
+    stayInput(step.minutes, set),
     bookingField(step.title) ?? '',
     positionField(step.title) ?? '',
     btn(t('close'), () => d.close(), { className: 'pri wide' }));
