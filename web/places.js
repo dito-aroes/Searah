@@ -5,6 +5,7 @@ Object.assign(TEXT, {
   where: ['Taruh di mana?', 'Where should it go?'], posBest: ['Posisi terbaik (otomatis)', 'Best position (automatic)'], posNext: ['Berikutnya', 'Next'],
   posAfter: ['Setelah', 'After'], posLast: ['Paling akhir', 'At the end'], allAdded: ['Semua tempat di kategori ini sudah ada di daftarmu.', 'Everything in this category is already on your list.'],
   hi: ['Halo', 'Hi'], exploring: ['kamu sedang menjelajah', 'you are now exploring'],
+  pickOne: ['Pilih yang kamu maksud.', 'Pick the one you mean.'], already: ['sudah ada di daftar', 'already on your list'],
   areaAsk: ['Aktifkan lokasi', 'Turn on location'], areaOut: ['Di luar Singapura', 'Outside Singapore'],
 });
 
@@ -45,7 +46,7 @@ function insertPlace(place, k) {
   applyOpen(start, [...places.slice(0, k), place, ...places.slice(k)]);
 }
 
-let category = 'popular';
+let category = 'popular', query = '', autoSearch = false;
 const sightsFor = {};
 async function loadSights() {
   const name = S.city.name;
@@ -77,28 +78,50 @@ function addPlaces() {
   if (S.city && !sightsFor[S.city.name]) loadSights();
   const list = pool.filter(p => !S.places.some(x => String(x.name) === p.name))
     .sort((a, b) => category === 'popular' ? 0 : kmBetween(a, from) - kmBetween(b, from));
-  const input = el('input', { type: 'text', placeholder: t('other') }), note = el('p', { className: 'mut' });
+  // Ketikan menyaring daftar di HP; tombol Cari menambah hasil dari peta. Pengguna selalu memilih sendiri.
+  const input = el('input', { type: 'search', placeholder: t('other'), value: query, autocomplete: 'off', enterKeyHint: 'search' });
+  input.setAttribute('autocorrect', 'off');
+  const box = el('div'), note = el('p', { className: 'mut' });
+  const local = S.city ? sightsFor[S.city.name] || [] : [...CATALOG.map(([name, lat, lon]) => ({ name, lat, lon, min: 60, note: '' })), ...[...known.values()]];
+  let found = [];
+  const row = (p, extra) => {
+    const added = S.places.some(x => norm(x.name) === norm(p.name));
+    const b = btn(p.name, () => choosePosition({ ...p, min: p.min || 30 }), { className: 'mode', disabled: added });
+    b.append(el('small', { textContent: [`±${kmBetween(p, from).toFixed(1)} km`, extra, added ? t('already') : null].filter(Boolean).join(' · ') }));
+    return b;
+  };
+  const draw = () => {
+    const q = norm(input.value), seen = new Set();
+    const fresh = p => { const k = `${norm(p.name)}|${p.lat.toFixed(3)}`; return !seen.has(k) && seen.add(k); };
+    if (!q) {
+      box.replaceChildren(...list.map(p => row(p, `${ioText(p)} · ${hoursText(p)}`)), ...(list.length ? [] : [el('p', { className: 'mut', textContent: t('allAdded') })]));
+      return;
+    }
+    const near = local.filter(p => norm(p.name).includes(q)).filter(fresh).slice(0, 8);
+    const more = found.filter(fresh);
+    box.replaceChildren(...near.map(p => row(p, p.name.startsWith('MRT ') ? 'MRT' : ioText(p))), ...more.map(p => row(p, p.addr)));
+  };
   const search = btn(t('find'), async () => {
     const v = input.value.trim();
     if (!v || busy) return;
     lock(true); note.textContent = `${t('searching')} ${v}…`;
-    let found = null, error = null;
-    try { found = await resolve(v); } catch (e) { error = askError(e); }
+    try {
+      const c = S.city, area = c ? `viewbox=${c.lon - 1},${c.lat + 1},${c.lon + 1},${c.lat - 1}&bounded=1` : 'countrycodes=sg';
+      // Koordinat atau tautan peta dikenali langsung; selain itu minta beberapa kandidat.
+      found = /-?\d+\.\d{3,},\s*-?\d+\.\d{3,}/.test(v) ? [await resolve(v)].filter(Boolean)
+        : (await osm(`search?limit=10&${area}&q=${encodeURIComponent(v)}`)).map(h => ({ name: h.name || String(h.display_name).split(',')[0], lat: +h.lat, lon: +h.lon, min: 60, note: '', addr: osmAddress(h) })).filter(inArea);
+      draw();
+      note.textContent = box.childElementCount ? t('pickOne') : `${t('notFound')}: ${v}. ${t('notFoundHint')}`;
+    } catch (e) { note.textContent = askError(e); }
     lock(false);
-    if (!found) note.textContent = error || `${t('notFound')}: ${v}. ${t('notFoundHint')}`;
-    else if (S.places.some(p => String(p.name) === String(found.name))) note.textContent = `${t('dupe')}: ${tx(found.name)}`;
-    else choosePosition(found);
   });
-  input.onkeydown = e => { if (e.key === 'Enter') search.click(); };
+  input.oninput = () => { query = input.value; found = []; note.textContent = ''; draw(); };
+  input.onkeydown = e => { if (e.key === 'Enter') { input.blur(); search.click(); } };
   sheet(t('pickT'),
-    el('div', { className: 'seg cats' }, ...[['popular', 'popular'], ['in', 'cIn'], ['out', 'cOut']].map(([c, k]) => btn(t(k), () => { category = c; addPlaces(); }, { className: category === c ? 'on' : '' }))),
-    el('div', { className: 'row', style: 'margin:10px 0' }, input, search), note,
-    ...list.map(p => {
-      const b = btn(p.name, () => choosePosition(p), { className: 'mode' });
-      b.append(el('small', { textContent: `±${kmBetween(p, from).toFixed(1)} km · ${ioText(p)} · ${hoursText(p)}` }));
-      return b;
-    }),
-    list.length ? null : el('p', { className: 'mut', textContent: t('allAdded') }));
+    el('div', { className: 'seg cats' }, ...[['popular', 'popular'], ['in', 'cIn'], ['out', 'cOut']].map(([c, k]) => btn(t(k), () => { category = c; query = ''; addPlaces(); }, { className: category === c ? 'on' : '' }))),
+    el('div', { className: 'row', style: 'margin:10px 0' }, input, search), note, box);
+  draw();
+  if (query && autoSearch) { autoSearch = false; search.click(); }
 }
 
 // Nama jalan tempat pengguna sekarang (OpenStreetMap); tanpa jaringan dipakai stasiun MRT terdekat.
@@ -129,6 +152,13 @@ function locationRow() {
 document.addEventListener('visibilitychange', () => locate(true));
 setInterval(locate, 15000);
 
-$('pick').onclick = () => { $('d-add').close(); addPlaces(); };
+$('pick').onclick = () => { $('d-add').close(); query = ''; addPlaces(); };
+// Menambah satu nama: tampilkan kandidatnya, jangan langsung dipilihkan.
+$('add').onclick = () => {
+  const v = $('name').value.trim();
+  if (!v) return;
+  $('name').value = ''; $('d-add').close(); query = v; autoSearch = true; addPlaces();
+};
+$('name').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('add').click(); } };
 render();
 locate(true);

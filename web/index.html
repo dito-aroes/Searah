@@ -65,6 +65,8 @@ a{color:var(--brand)}
 #top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px}
 #top header{margin-bottom:10px}
 .past{width:100%;margin:0 0 12px}
+#d-mode input[type=search]{-webkit-appearance:none;font-size:16px;background:var(--soft);border:1px solid transparent;border-radius:12px;padding:11px 13px;color:inherit}
+#d-mode .mode:disabled{opacity:.5}
 .booking{display:flex;flex-direction:column;gap:6px;margin:14px 0 10px}.booking input{margin:0;min-width:0;height:44px}
 .duration{text-align:center;font-size:30px;font-weight:700;margin:6px 0 12px}.duration small{display:block;font-size:14px;font-weight:400;color:var(--mut)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.two label small{color:var(--mut)}#d-mode .two input{min-width:0;height:46px}
@@ -264,23 +266,23 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=18"></script>
-<script src="hours.js?v=18"></script>
-<script src="engine.js?v=18"></script>
-<script src="app.js?v=18"></script>
-<script src="modes.js?v=18"></script>
-<script src="notify.js?v=18"></script>
-<script src="gps.js?v=18"></script>
-<script src="weather.js?v=18"></script>
-<script src="here.js?v=18"></script>
-<script src="order.js?v=18"></script>
-<script src="export.js?v=18"></script>
-<script src="places.js?v=18"></script>
-<script src="live.js?v=18"></script>
-<script src="trip.js?v=18"></script>
-<script src="profile.js?v=18"></script>
-<script src="journey.js?v=18"></script>
-<script src="update.js?v=18"></script>
+<script src="data.js?v=19"></script>
+<script src="hours.js?v=19"></script>
+<script src="engine.js?v=19"></script>
+<script src="app.js?v=19"></script>
+<script src="modes.js?v=19"></script>
+<script src="notify.js?v=19"></script>
+<script src="gps.js?v=19"></script>
+<script src="weather.js?v=19"></script>
+<script src="here.js?v=19"></script>
+<script src="order.js?v=19"></script>
+<script src="export.js?v=19"></script>
+<script src="places.js?v=19"></script>
+<script src="live.js?v=19"></script>
+<script src="trip.js?v=19"></script>
+<script src="profile.js?v=19"></script>
+<script src="journey.js?v=19"></script>
+<script src="update.js?v=19"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>
