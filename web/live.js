@@ -18,7 +18,7 @@ const Live = (() => {
   const walkM = (a, b) => Math.round(km(a, b) * 1300 / 10) * 10;
   const point = p => ({ lat: +(+p.lat).toFixed(5), lon: +(+p.lon).toFixed(5), name: String(p.name ?? '') });
   const RAIL = ['RAIL', 'SUBWAY', 'TRAM', 'SUBURBAN', 'REGIONAL_RAIL', 'REGIONAL_FAST_RAIL', 'LONG_DISTANCE', 'HIGHSPEED_RAIL', 'NIGHT_RAIL', 'METRO', 'FUNICULAR', 'CABLE_CAR', 'AERIAL_LIFT'];
-  const keyOf = (a, b, prefs, mode) => [a.lat.toFixed(4), a.lon.toFixed(4), b.lat.toFixed(4), b.lon.toFixed(4), mode || ['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => (prefs[m] || 'avoid')[0]).join('')].join();
+  const keyOf = (a, b, prefs, mode) => ['r2', a.lat.toFixed(4), a.lon.toFixed(4), b.lat.toFixed(4), b.lon.toFixed(4), mode || ['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => (prefs[m] || 'avoid')[0]).join('')].join();
 
   const walkStep = (title, m, extra = ['', '']) => ({ kind: 'walk', mode: 'walk', m, title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '', color: '#5B6B7F', minutes: Math.max(1, Math.ceil(m / 70)) });
   const onFoot = (a, b) => walkStep([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(a, b));
@@ -90,7 +90,9 @@ const Live = (() => {
     return car(a, b, hit?.legs?.[0]?.distance, hit?.duration);
   }
   async function ask(job, transit) {
-    const q = new URLSearchParams({ fromPlace: `${job.a.lat},${job.a.lon}`, toPlace: `${job.b.lat},${job.b.lon}`, time: new Date(job.at).toISOString(), transitModes: transit.join(','), numItineraries: '6' });
+    const q = new URLSearchParams({ fromPlace: `${job.a.lat},${job.a.lon}`, toPlace: `${job.b.lat},${job.b.lon}`, time: new Date(job.at).toISOString(), transitModes: transit.join(','), numItineraries: '6',
+      // Bawaannya hanya 15 menit, sehingga stasiun yang agak jauh dianggap tidak ada.
+      maxPreTransitTime: '1800', maxPostTransitTime: '1800' });
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
     try {
       const res = await fetch(`${API}?${q}`, { signal: stop.signal });
@@ -106,13 +108,29 @@ const Live = (() => {
     const want = mode ? [mode] : ['mrt', 'bus'].filter(m => prefs[m] !== 'avoid');
     const transit = want.length === 2 ? ['TRANSIT'] : want[0] === 'mrt' ? [...RAIL, 'FERRY'] : want[0] === 'bus' ? ['BUS', 'COACH', 'FERRY'] : [];
     if (!transit.length) { cache.set(key, [prefs.taxi !== 'avoid' ? taxi(a, b) : onFoot(a, b)]); return; }
-    const all = await ask(job, transit);
-    const best = all.filter(i => i.legs?.some(l => l.mode !== 'WALK')).sort((x, y) => Date.parse(x.endTime) - Date.parse(y.endTime))[0];
+    let all = await ask(job, transit);
+    let best = earliest(all);
+    // Transportasi yang "diutamakan" dipakai selama tidak jauh lebih lama dan jalan kakinya masih wajar.
+    const liked = !mode && ['mrt', 'bus'].filter(m => prefs[m] === 'prefer');
+    if (liked && liked.length === 1) {
+      const fits = list => list.filter(i => uses(i, liked[0]) && (!best || i.duration <= best.duration + 15 * 60) && walkSeconds(i) <= 25 * 60);
+      let found = fits(all);
+      if (!found.length && want.length === 2) {
+        const extra = await ask(job, liked[0] === 'mrt' ? [...RAIL, 'FERRY'] : ['BUS', 'COACH', 'FERRY']);
+        all = [...all, ...extra]; found = fits(extra);
+      }
+      best = earliest(found) || best;
+    }
     const walk = walkM(a, b) / 70;
-    if (best && (prefs.walk === 'avoid' || best.duration / 60 < walk || walk > 45)) cache.set(key, toSteps(best, a, b, all));
-    else if (walk <= 30) cache.set(key, [onFoot(a, b)]);
+    // Kalau jenisnya dipilih sendiri, pakai itu walaupun jalan kaki lebih cepat.
+    if (best && (mode || prefs.walk === 'avoid' || best.duration / 60 < walk || walk > 45)) cache.set(key, toSteps(best, a, b, all));
+    else if (!mode && walk <= 30) cache.set(key, [onFoot(a, b)]);
     else failed.add(key);
   }
+  const isBus = l => l.mode === 'BUS' || l.mode === 'COACH';
+  const uses = (it, kind) => it.legs?.some(l => kind === 'bus' ? isBus(l) : RAIL.includes(l.mode)) && !it.legs.some(l => l.mode !== 'WALK' && (kind === 'bus' ? RAIL.includes(l.mode) : isBus(l)));
+  const walkSeconds = it => it.legs.filter(l => l.mode === 'WALK').reduce((n, l) => n + l.duration, 0);
+  const earliest = list => list.filter(i => i.legs?.some(l => l.mode !== 'WALK')).sort((x, y) => Date.parse(x.endTime) - Date.parse(y.endTime))[0];
   // Cek ulang jam berangkat mulai sekarang, tanpa mengubah jadwal.
   async function refresh(i) {
     const step = S.steps[i], job = step.req;
@@ -137,7 +155,17 @@ const Live = (() => {
     if (failed.has(job.key)) { steps[0].alt = [TEXT.estLeg[0], TEXT.estLeg[1]]; return steps.map(s => ({ ...s, dest })); }
     return steps.map(s => ({ ...s, dest, job }));
   }
-  const options = (a, b, prefs) => ['mrt', 'bus', 'walk', 'taxi', 'car'].filter(m => m !== 'car' || prefs.car !== 'avoid').map(mode => ({ mode, steps: travel(a, b, prefs, mode) })).filter(o => o.steps);
+  // Pilihan "MRT" harus benar-benar naik kereta, dan "Bus" benar-benar naik bus.
+  function choice(a, b, prefs, mode) {
+    const steps = travel(a, b, prefs, mode);
+    if (mode !== 'mrt' && mode !== 'bus') return steps;
+    const rides = list => list?.some(s => mode === 'bus' ? s.kind === 'bus' : s.kind === 'ride');
+    // Data bawaan Singapura dipakai sebagai gambaran selama rute online belum ada atau tidak ketemu.
+    const built = !S.city && (!steps || steps[0].job) ? Engine.localTravel(a, b, prefs, mode) : null;
+    if (rides(built)) return built.map(s => ({ ...s, dest: { lat: b.lat, lon: b.lon }, ...(steps && { job: steps[0].job }) }));
+    return steps && (steps[0].job || rides(steps)) ? steps : null;
+  }
+  const options = (a, b, prefs) => ['mrt', 'bus', 'walk', 'taxi', 'car'].filter(m => m !== 'car' || prefs.car !== 'avoid').map(mode => ({ mode, steps: choice(a, b, prefs, mode) })).filter(o => o.steps);
   const estimate = (a, b, prefs) => { const s = guess(a, b, prefs); return { kind: s[0].kind, minutes: s[0].minutes }; };
 
   // Ambil ruas yang masih perkiraan, lalu pasang ke jadwal yang sedang tampil.

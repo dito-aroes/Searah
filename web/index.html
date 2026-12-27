@@ -98,9 +98,16 @@ dialog::backdrop{touch-action:none}
 .times{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0;font-size:14px}
 #loading{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--bg) 90%,transparent);display:grid;place-content:center;justify-items:center;gap:14px;text-align:center}
 #loading[hidden]{display:none}
-#loading svg{width:96px;height:110px;color:var(--brand)}
-#loading path{stroke-dasharray:1;animation:draw 1.4s ease-in-out infinite}
-@keyframes draw{0%{stroke-dashoffset:1}60%{stroke-dashoffset:0}100%{stroke-dashoffset:-1}}
+#loading svg{width:110px;height:126px;color:var(--brand);overflow:visible}
+#loading .track{opacity:.16}
+#loading .run{stroke-dasharray:1 2;animation:run 1.8s cubic-bezier(.55,.1,.35,1) infinite}
+#loading .head{stroke:#f2bd3d;stroke-width:58;stroke-dasharray:.001 2;animation:head 1.8s cubic-bezier(.55,.1,.35,1) infinite;filter:drop-shadow(0 0 14px #f2bd3d)}
+#loading .tip{transform-origin:356px 140px;animation:tip 1.8s ease-out infinite}
+#loading p{animation:breathe 1.8s ease-in-out infinite}
+@keyframes run{0%{stroke-dashoffset:1;opacity:1}65%,85%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes head{0%{stroke-dashoffset:0;opacity:1}65%{stroke-dashoffset:-1;opacity:1}75%,100%{stroke-dashoffset:-1;opacity:0}}
+@keyframes tip{0%,55%{opacity:0;transform:scale(.4)}70%{opacity:1;transform:scale(1.25)}80%,85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+@keyframes breathe{50%{opacity:.55}}
 #days{display:flex;gap:6px;overflow-x:auto;margin:10px 0 2px}
 #days button{white-space:nowrap;padding:8px 12px;font-size:14px;flex:none}
 #days button.on{background:var(--brand);color:#fff}
@@ -198,7 +205,7 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 </head>
 <body>
 <div id="splash" aria-hidden="true"><svg viewBox="96 64 308 352" fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M140 372H250C330 372 330 256 256 256S182 140 262 140H356"/><path class="tip" pathLength="1" d="M322 90l56 50-56 50"/><circle cx="140" cy="372" r="42" fill="#2cc3ad" stroke="none"/></svg><b>Searah</b></div>
-<div id="loading" hidden role="status"><svg viewBox="96 64 308 352" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M140 372H250C330 372 330 256 256 256S182 140 262 140H356M322 90l56 50-56 50"/></svg><p id="loadText"></p></div>
+<div id="loading" hidden role="status"><svg viewBox="96 64 308 352" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="track" d="M140 372H250C330 372 330 256 256 256S182 140 262 140H356M322 90l56 50-56 50"/><path class="run" pathLength="1" d="M140 372H250C330 372 330 256 256 256S182 140 262 140H356"/><path class="tip" d="M322 90l56 50-56 50"/><path class="head" pathLength="1" d="M140 372H250C330 372 330 256 256 256S182 140 262 140H356"/></svg><p id="loadText"></p></div>
 <main>
 <div id="top"><header><h1 class="brand" aria-label="Searah"><svg viewBox="96 64 308 352" aria-hidden="true"><path d="M140 372H250C330 372 330 256 256 256S182 140 262 140H356M322 90l56 50-56 50" fill="none" stroke="currentColor" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="140" cy="372" r="42" fill="var(--brand)"/></svg><span aria-hidden="true">earah</span></h1>
   <button id="openShare" class="icon" type="button" aria-label="Share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L7 8m5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
@@ -271,23 +278,23 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=22"></script>
-<script src="hours.js?v=22"></script>
-<script src="engine.js?v=22"></script>
-<script src="app.js?v=22"></script>
-<script src="modes.js?v=22"></script>
-<script src="notify.js?v=22"></script>
-<script src="gps.js?v=22"></script>
-<script src="weather.js?v=22"></script>
-<script src="here.js?v=22"></script>
-<script src="order.js?v=22"></script>
-<script src="export.js?v=22"></script>
-<script src="places.js?v=22"></script>
-<script src="live.js?v=22"></script>
-<script src="trip.js?v=22"></script>
-<script src="profile.js?v=22"></script>
-<script src="journey.js?v=22"></script>
-<script src="update.js?v=22"></script>
+<script src="data.js?v=23"></script>
+<script src="hours.js?v=23"></script>
+<script src="engine.js?v=23"></script>
+<script src="app.js?v=23"></script>
+<script src="modes.js?v=23"></script>
+<script src="notify.js?v=23"></script>
+<script src="gps.js?v=23"></script>
+<script src="weather.js?v=23"></script>
+<script src="here.js?v=23"></script>
+<script src="order.js?v=23"></script>
+<script src="export.js?v=23"></script>
+<script src="places.js?v=23"></script>
+<script src="live.js?v=23"></script>
+<script src="trip.js?v=23"></script>
+<script src="profile.js?v=23"></script>
+<script src="journey.js?v=23"></script>
+<script src="update.js?v=23"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>
