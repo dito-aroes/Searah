@@ -43,6 +43,7 @@ function applyOpen(start, list) {
   if (had && route().length > 1) $('make').onclick();
 }
 function indoorFirst() {
+  keepOriginal();
   const { origin, places, start } = openPlaces();
   const now = S.running ? clockNow() : minutesOf(S.start);
   const sorted = (from, list) => {
@@ -67,7 +68,7 @@ function indoorIdeas() {
     .sort((a, b) => a.km - b.km);
   d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: t('ideas') }), btn('✕', () => d.close(), { className: 'ghost' })),
     ...list.map(({ km, ...p }) => {
-      const b = btn(p.name, () => { d.close(); applyOpen(start, [p, ...openPlaces().places]); }, { className: 'mode' });
+      const b = btn(p.name, () => { d.close(); keepOriginal(); applyOpen(start, [p, ...openPlaces().places]); }, { className: 'mode' });
       b.append(el('small', { textContent: `±${km.toFixed(1)} km · ${hoursText(p)}` }));
       return b;
     }));
@@ -83,6 +84,8 @@ function weatherBar() {
   box.replaceChildren(...[
     el('div', { className: 'row' }, el('span', { className: 'grow', textContent: [icon, label, wx && `${wx.temp}°`, wx && `${t('chance')} ${wx.chance}%`].filter(Boolean).join(' · ') }),
       wx?.now ? null : btn(t(S.rain ? 'notRain' : 'imRain'), () => { S.rain = !S.rain; save(); render(); }, { className: 'swap' })),
+    el('div', { className: 'wrap' }, typeof hereButton === 'function' ? hereButton() : null,
+      S.backup ? btn(t('undo'), restoreOriginal, { className: 'swap' }) : null),
     (rain || soon) && places.length ? el('div', { className: 'wrap' },
       outdoors ? btn(t('indoorFirst'), indoorFirst, { className: 'swap' }) : el('span', { className: 'mut', textContent: t('noOut') }),
       btn(t('ideas'), indoorIdeas, { className: 'swap' })) : null].filter(Boolean));

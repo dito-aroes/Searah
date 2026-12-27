@@ -266,7 +266,7 @@ function renderList() {
   if (!S.places.length) $('list').append(el('div', { className: 'empty' }, el('b', { textContent: t('emptyTitle') }), el('span', { className: 'mut', textContent: t('emptyText') })));
   else $('list').append(el('div', { className: 'place' }, btn(t('clear'), e => {
     if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = t('sureClear'); return; }
-    S.places = []; changed(); msg('');
+    S.places = []; delete S.backup; changed(); msg('');
   }, { className: 'ghost', disabled: busy })));
   if (S.places.length > 2) $('list').append(el('p', { className: 'mut', textContent: t('firstHint') }));
   if (S.places.length > 1) $('list').prepend(el('p', { className: 'mut', textContent: `${t('direction')}: ${Engine.areas(route()).join(' → ')}` }));
@@ -356,7 +356,7 @@ function liveCard() {
       btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
       late > 1 ? btn(t('catchUp'), () => { Engine.catchUp(S.steps, S.index, S.steps.at(-1).planned); save(); render(); }) : null,
       btn(t('stop'), () => { S.running = false; save(); render(); })),
-    typeof editPlaces === 'function' ? btn(t('edit'), editPlaces) : null,
+    typeof editPlaces === 'function' ? btn(t('edit'), editPlaces, { style: 'margin-top:8px' }) : null,
     el('div', { className: 'next', textContent: `${t('next')}: ${next ? tx(next.title) : t('done')}` }),
     s.dest ? el('p', { style: 'margin:8px 0 0' }, el('a', { href: `https://www.google.com/maps/dir/?api=1&destination=${s.dest.lat},${s.dest.lon}&travelmode=${travel}`, target: '_blank', rel: 'noopener', textContent: t('maps') })) : null,
     limitWarning(S.index)].filter(Boolean));
@@ -430,6 +430,7 @@ for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.ta
 // Urutkan dengan memperhitungkan jam buka, lalu buang data bantu.
 const order = (list, fixedEnd) => Engine.optimize(list.map(withHours), S.prefs, fixedEnd, minutesOf(S.start)).map(({ hr, ...p }) => p);
 $('opt').onclick = () => {
+  delete S.backup;
   const h = S.hotel && { ...S.hotel, min: 0, note: '' };
   const pin = S.places.find(p => p.last);
   const list = pin ? [...S.places.filter(p => p !== pin), pin] : S.places;
