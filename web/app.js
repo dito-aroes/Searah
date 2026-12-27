@@ -95,6 +95,8 @@ function el(tag, props = {}, ...kids) {
 const btn = (label, onclick, extra = {}) => el('button', { type: 'button', textContent: label, onclick, ...extra });
 // Ikon garis sederhana, hanya untuk cuaca, hotel, lokasi, dan transportasi.
 const ICONS = {
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+  locate: 'M21 3L3 10.5l7.5 3 3 7.5z',
   pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   hotel: 'M3 20V5M3 15h18v5M21 15v-3a3 3 0 0 0-3-3h-7v6M7 12.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z',
   mrt: 'M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 10h14M9 14h.01M15 14h.01M8 17l-2 4M16 17l2 4',
@@ -420,8 +422,8 @@ function render() {
   document.documentElement.lang = S.lang;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
   for (const e of document.querySelectorAll('[data-p]')) e.placeholder = t(e.dataset.p);
-  $('lang').textContent = li() ? 'ID' : 'EN';
-  $('lang').setAttribute('aria-label', li() ? 'Ganti ke Bahasa Indonesia' : 'Switch to English');
+  $('lang').replaceChildren(icon('globe'));
+  $('lang').setAttribute('aria-label', li() ? 'Language' : 'Bahasa');
   $('plan').hidden = S.tab !== 'plan';
   $('go').hidden = S.tab !== 'go';
   $('t-plan').className = S.tab === 'plan' ? 'on' : '';
@@ -450,7 +452,15 @@ function render() {
   if (!S.steps.length) $('steps').append(el('div', { className: 'empty' }, el('span', { className: 'mut', textContent: t('noPlan') })));
 }
 
-$('lang').onclick = () => { S.lang = li() ? 'id' : 'en'; delete $('sample').dataset.sure; $('msg').textContent = ''; $('ideas').replaceChildren(); save(); render(); };
+function setLang(lang) {
+  S.lang = lang; delete $('sample').dataset.sure; $('msg').textContent = ''; $('ideas').replaceChildren(); save(); render();
+}
+$('lang').onclick = () => {
+  const d = $('d-mode');
+  d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: li() ? 'Language' : 'Bahasa' }), btn('✕', () => d.close(), { className: 'ghost' })),
+    ...[['id', 'Bahasa Indonesia'], ['en', 'English']].map(([code, name]) => btn(name, () => { d.close(); setLang(code); }, { className: 'mode' + ((li() ? 'en' : 'id') === code ? ' on' : '') })));
+  d.showModal();
+};
 $('t-plan').onclick = () => { S.tab = 'plan'; save(); render(); };
 $('t-go').onclick = () => { S.tab = 'go'; save(); render(); };
 $('start').onchange = e => { S.start = e.target.value || '09:00'; changed(); };

@@ -4,7 +4,7 @@ Object.assign(TEXT, {
   other: ['Tempat lain: nama, alamat, atau koordinat', 'Another place: name, address or coordinates'], find: ['Cari', 'Search'],
   where: ['Taruh di mana?', 'Where should it go?'], posBest: ['Posisi terbaik (otomatis)', 'Best position (automatic)'], posNext: ['Berikutnya', 'Next'],
   posAfter: ['Setelah', 'After'], posLast: ['Paling akhir', 'At the end'], allAdded: ['Semua tempat di kategori ini sudah ada di daftarmu.', 'Everything in this category is already on your list.'],
-  areaAt: ['Kamu di sekitar', 'You are around'], areaAsk: ['Tampilkan daerah tempatku', 'Show which area I am in'], areaOut: ['Kamu di luar Singapura', 'You are outside Singapore'],
+  areaAsk: ['Aktifkan lokasi', 'Turn on location'], areaOut: ['Di luar Singapura', 'Outside Singapore'],
 });
 
 // [nama, lat, lon, buka, tutup, io, populer]. Koordinat dan jam perkiraan.
@@ -90,20 +90,29 @@ function addPlaces() {
     list.length ? null : el('p', { className: 'mut', textContent: t('allAdded') }));
 }
 
-// Daerah tempat pengguna sekarang, diambil dari stasiun MRT terdekat (tanpa jaringan).
-let area = null, areaAt = 0;
+// Nama jalan tempat pengguna sekarang (OpenStreetMap); tanpa jaringan dipakai stasiun MRT terdekat.
+let area = null, areaName = '', areaFrom = null, areaAt = 0;
+async function nameArea(here) {
+  if (areaFrom && kmBetween(areaFrom, here) < 0.1) return;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=en&lat=${here.lat.toFixed(4)}&lon=${here.lon.toFixed(4)}`);
+    const a = (await r.json()).address || {};
+    areaName = [a.road || a.pedestrian || a.neighbourhood || a.suburb, a.country].filter(Boolean).join(', ');
+    areaFrom = here; weatherBar();
+  } catch (e) { /* pakai stasiun terdekat */ }
+}
 function locate(force) {
-  if (window.claude || !('geolocation' in navigator) || !(S.showArea || S.gps) || document.hidden) return;
+  if (window.claude || !('geolocation' in navigator) || document.hidden) return;
   if (!force && Date.now() - areaAt < MIN) return;
   areaAt = Date.now();
-  navigator.geolocation.getCurrentPosition(p => { area = { lat: p.coords.latitude, lon: p.coords.longitude }; weatherBar(); }, () => { area = null; }, { maximumAge: 30000, timeout: 15000 });
+  navigator.geolocation.getCurrentPosition(p => { area = { lat: p.coords.latitude, lon: p.coords.longitude }; weatherBar(); nameArea(area); }, () => { area = null; weatherBar(); }, { maximumAge: 30000, timeout: 15000 });
 }
 function locationRow() {
   if (window.claude || !('geolocation' in navigator)) return null;
-  if (!area) return btn(t('areaAsk'), () => { S.showArea = true; save(); locate(true); }, { className: 'area' }, );
-  const near = [...Engine.stations.values()].reduce((a, b) => kmBetween(b, area) < kmBetween(a, area) ? b : a);
-  const row = btn('', myLocation, { className: 'area' });
-  row.append(icon('pin'), el('span', { textContent: inSG(area) ? `${t('areaAt')} ${near.name}` : t('areaOut') }));
+  const near = area && [...Engine.stations.values()].reduce((a, b) => kmBetween(b, area) < kmBetween(a, area) ? b : a);
+  const text = !area ? t('areaAsk') : areaName || (inSG(area) ? `${near.name}, Singapore` : t('areaOut'));
+  const row = btn('', area ? myLocation : () => locate(true), { className: 'area' });
+  row.append(icon('locate'), el('span', { textContent: text }));
   return row;
 }
 document.addEventListener('visibilitychange', () => locate(true));
