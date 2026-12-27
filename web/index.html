@@ -19,7 +19,10 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 main{max-width:520px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(120px + env(safe-area-inset-bottom,0px))}
-header img{width:32px;height:32px;border-radius:9px;margin-right:4px}
+.brand{display:flex;align-items:flex-end;line-height:1;font-size:30px}
+.brand svg{height:33px;width:29px;margin:0 1px -1px 0;color:#f2bd3d;flex:none}
+.brand span{line-height:.82}
+@media (prefers-color-scheme:light){.brand svg{color:#dd9f0a}}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:12px;background:var(--soft);padding:10px 14px;font-weight:600}
 button:disabled{opacity:.35;cursor:default}
@@ -80,7 +83,7 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 </head>
 <body>
 <main>
-<header><img src="icon.svg" alt=""><h1>Searah</h1>
+<header><h1 class="brand" aria-label="Searah"><svg viewBox="96 64 308 352" aria-hidden="true"><path d="M140 372H250C330 372 330 256 256 256S182 140 262 140H356M322 90l56 50-56 50" fill="none" stroke="currentColor" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="140" cy="372" r="42" fill="var(--brand)"/></svg><span aria-hidden="true">earah</span></h1>
   <button id="openShare" class="icon" type="button" aria-label="Share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L7 8m5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
   <button id="lang" class="icon" type="button"></button></header>
 <nav class="seg"><button id="t-plan" data-t="plan" type="button">Rencana</button><button id="t-go" data-t="go" type="button">Jalan</button></nav>
