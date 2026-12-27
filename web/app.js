@@ -59,6 +59,7 @@ const TEXT = {
   searchFail: ['Pencarian tidak bisa dihubungi. Cek internet, atau isi alamat / koordinat (1.3000, 103.8500).', 'Search is unreachable. Check your connection, or enter an address / coordinates (1.3000, 103.8500).'],
   notFoundHint: ['Coba alamat jalan, kode pos, atau koordinat (1.3000, 103.8500).', 'Try a street address, postcode or coordinates (1.3000, 103.8500).'],
   noMax: ['Tanpa batas pulang', 'No finish limit'],
+  near: ['dekat', 'near'], check: ['Cek di Maps ↗', 'Check on Maps ↗'],
   offline: ['Claude tidak bisa dihubungi. Pakai nama dari daftar atau tambahkan @lat,lon.', 'Cannot reach Claude. Use a name from the list or add @lat,lon.'],
 };
 // Teks data (catatan tempat, kategori) yang aslinya berbahasa Indonesia.
@@ -124,20 +125,49 @@ async function askClaude(prompt) {
 }
 const askError = e => t(e?.code === 'rate_limited' ? 'busy' : sample ? 'offline' : 'searchFail');
 
+const ADDR = {
+  'Merlion Park': '1 Fullerton Rd, Singapore 049213', 'Gardens by the Bay': '18 Marina Gardens Dr, Singapore 018953',
+  'Marina Barrage': '8 Marina Gardens Dr, Singapore 018951', 'Jewel Changi': '78 Airport Blvd, Singapore 819666',
+  'Chinatown': 'Pagoda St, Chinatown', 'Ann Siang Hill': 'Ann Siang Hill, Chinatown', 'Haji Lane': 'Haji Lane, Kampong Glam',
+  'Kampong Glam (Masjid Sultan)': '3 Muscat St, Singapore 198833', 'Little India': 'Serangoon Rd, Little India',
+  'Old Hill Street Police Station': '140 Hill St, Singapore 179369', 'Fort Canning Tree Tunnel': 'Fort Canning Park, Penang Rd',
+  'National Gallery': "1 St Andrew's Rd, Singapore 178957", 'Takashimaya / Beyond The Vines': '391 Orchard Rd, Singapore 238872',
+  'Tokyo Milk Cheese Factory (Paragon)': '290 Orchard Rd, Singapore 238859', 'Queic by Olivia': '41 Kreta Ayer Rd, Singapore 089003',
+  'Bugis Street': '3 New Bugis St, Singapore 188867', 'Singapore Botanic Gardens': '1 Cluny Rd, Singapore 259569',
+  'Southern Ridges (Henderson Waves)': 'Henderson Rd, Singapore', 'MRT Bayfront (mulai)': 'Bayfront MRT, 11 Bayfront Ave',
+};
+const addressOf = p => p.addr || ADDR[p.name] || '';
+function nearStation(p) {
+  const d = s => Math.hypot((s.lat - p.lat) * 111320, (s.lon - p.lon) * 111290);
+  const s = [...Engine.stations.values()].reduce((x, y) => d(y) < d(x) ? y : x);
+  return `${t('near')} MRT ${s.name} (±${Math.round(d(s) / 10) * 10} m)`;
+}
+const whereIs = p => addressOf(p) || nearStation(p);
+const mapLink = p => el('a', { href: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`, target: '_blank', rel: 'noopener', textContent: t('check') });
+
 // Di luar claude.ai: cari lewat OpenStreetMap (Nominatim), maksimal 1 permintaan per detik.
 let lastSearch = 0;
+async function osm(path) {
+  await new Promise(r => setTimeout(r, Math.max(0, lastSearch + 1100 - Date.now())));
+  lastSearch = Date.now();
+  const res = await fetch(`https://nominatim.openstreetmap.org/${path}&format=jsonv2&addressdetails=1`);
+  if (!res.ok) throw new Error('search ' + res.status);
+  return res.json();
+}
+function osmAddress(hit) {
+  const a = hit.address || {};
+  const street = [a.house_number, a.road].filter(Boolean).join(' ');
+  const parts = [street, a.suburb || a.neighbourhood, a.postcode && 'Singapore ' + a.postcode].filter(Boolean);
+  return parts.length ? parts.join(', ') : String(hit.display_name || '').split(',').slice(0, 3).join(',');
+}
 async function geocode(text) {
   // Coba nama lengkap, lalu tanpa embel-embel "by ..." atau keterangan dalam kurung.
   const tries = [...new Set([text, text.replace(/\s+by\s+.*$|\(.*?\)/gi, '').trim()])].filter(Boolean);
   for (const q of tries) {
-    await new Promise(r => setTimeout(r, Math.max(0, lastSearch + 1100 - Date.now())));
-    lastSearch = Date.now();
-    const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=sg&q=' + encodeURIComponent(q));
-    if (!res.ok) throw new Error('search ' + res.status);
-    const [hit] = await res.json();
+    const [hit] = await osm('search?limit=1&countrycodes=sg&q=' + encodeURIComponent(q));
     if (!hit) continue;
     const p = { name: text, lat: +hit.lat, lon: +hit.lon, min: 60,
-      note: String(hit.display_name || '').split(',').slice(0, 3).join(',') + ' · © OpenStreetMap' };
+      note: '', addr: osmAddress(hit) };
     if (inSG(p)) return p;
   }
   return null;
@@ -148,13 +178,15 @@ async function resolve(text) {
   const at = text.match(/(?:[@=]|^|\s)(1\.\d{3,}),\s*(10[34]\.\d{3,})/);
   if (at) {
     const p = { name: text.slice(0, at.index).replace(/https?:\S*/, '').trim() || (li() ? 'Map point' : 'Titik di peta'), lat: +at[1], lon: +at[2], min: 60, note: '' };
-    return inSG(p) ? p : null;
+    if (!inSG(p)) return null;
+    if (!sample) try { p.addr = osmAddress(await osm(`reverse?lat=${p.lat}&lon=${p.lon}`)); } catch { /* alamat opsional */ }
+    return p;
   }
   const hit = lookup(text);
   if (hit) return { ...hit };
   if (!sample) return geocode(text);
-  const r = await askClaude(`Find this place in Singapore: ${JSON.stringify(text)}. Reply with JSON only: {"found":true|false,"name":"","lat":0,"lon":0,"note":"at most 15 words in ${li() ? 'English' : 'Indonesian'}: street or mall and opening hours"}. If you are not reasonably sure where it is, found=false.`);
-  const p = r && r.found && { name: String(r.name || text), lat: Number(r.lat), lon: Number(r.lon), min: 60, note: String(r.note || '').slice(0, 140) + (li() ? ' · check Maps' : ' · cek di Maps') };
+  const r = await askClaude(`Find this place in Singapore: ${JSON.stringify(text)}. Reply with JSON only: {"found":true|false,"name":"","address":"street address with postcode","lat":0,"lon":0,"note":"at most 15 words in ${li() ? 'English' : 'Indonesian'}: street or mall and opening hours"}. If you are not reasonably sure where it is, found=false.`);
+  const p = r && r.found && { name: String(r.name || text), lat: Number(r.lat), lon: Number(r.lon), min: 60, addr: String(r.address || '').slice(0, 160), note: String(r.note || '').slice(0, 140) + (li() ? ' · check Maps' : ' · cek di Maps') };
   return inSG(p) ? p : null;
 }
 
@@ -168,7 +200,7 @@ function lock(on) {
 async function addLines(lines) {
   if (busy) { msg(t('wait')); return lines; }
   lock(true);
-  const failed = [], dupes = [];
+  const failed = [], dupes = [], added = [];
   const todo = lines.map(x => x.trim()).filter(Boolean);
   for (const [n, line] of todo.entries()) {
     const [raw, mins] = line.split('|').map(x => x.trim());
@@ -179,10 +211,10 @@ async function addLines(lines) {
     try { p = await resolve(name); } catch (e) { msg(askError(e)); failed.push(line); continue; }
     if (!p) { failed.push(line); continue; }
     if (mins && !isNaN(+mins)) p.min = +mins;
-    if (has(p)) dupes.push(name); else { S.places.push(p); changed(); }
+    if (has(p)) dupes.push(name); else { S.places.push(p); added.push(`${p.name} — ${whereIs(p)}`); changed(); }
   }
   lock(false); render();
-  msg([failed.length ? `${t('notFound')}: ${failed.join(', ')}` : t('added'), dupes.length ? `${t('dupe')}: ${dupes.join(', ')}` : ''].filter(Boolean).join(' · '));
+  msg([failed.length ? `${t('notFound')}: ${failed.join(', ')}` : added.length === 1 ? `${t('added')} ${added[0]}` : t('added'), dupes.length ? `${t('dupe')}: ${dupes.join(', ')}` : ''].filter(Boolean).join(' · '));
   return failed;
 }
 
@@ -200,9 +232,10 @@ function renderList() {
     const minutes = d => { p.min = Math.max(0, p.min + d); changed(); };
     return el('div', { className: 'place' },
       el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
-        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name', textContent: (p.last ? '📌 ' : '') + tx(p.name) }),
+        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, (p.last ? '📌 ' : '') + tx(p.name), el('small', { textContent: whereIs(p) })),
         el('span', { className: 'mut', textContent: `${p.min} m` })),
       open ? el('div', { className: 'tools' },
+        el('p', { style: 'margin:0 0 10px' }, el('span', { className: 'mut', textContent: whereIs(p) + ' · ' }), mapLink(p)),
         p.note ? el('p', { className: 'mut', textContent: tx(p.note), style: 'margin:0 0 10px' }) : null,
         el('div', { className: 'wrap' },
           btn('−15', () => minutes(-15)), btn('+15', () => minutes(15)),
@@ -231,7 +264,7 @@ function renderSettings() {
   const chip = text => btn(text, () => $('d-set').showModal());
   $('chips').replaceChildren(chip(`🕘 ${S.start}${S.max ? ` – ${S.max}` : ''}`), chip(`🏨 ${S.hotel ? S.hotel.name : t('noHotelChip')}`), chip(`🚇 ${wanted || t('prefTitle')}`));
   $('hotelName').replaceChildren(...(S.hotel
-    ? ['🏨 ' + S.hotel.name + ' ', btn(t('removeHotel'), () => { S.hotel = null; changed(); })]
+    ? [el('b', { textContent: '🏨 ' + S.hotel.name }), el('br'), whereIs(S.hotel) + ' · ', mapLink(S.hotel), el('br'), btn(t('removeHotel'), () => { S.hotel = null; changed(); })]
     : [t('noHotel')]));
   $('fromHotel').checked = S.fromHotel; $('toHotel').checked = S.toHotel;
   $('fromHotel').disabled = $('toHotel').disabled = !S.hotel;
@@ -346,7 +379,7 @@ $('setHotel').onclick = async () => {
   let p = null, error = null;
   try { p = await resolve(v); } catch (e) { error = askError(e); }
   lock(false);
-  if (p) { S.hotel = { name: p.name, lat: p.lat, lon: p.lon }; $('hotel').value = ''; changed(); msg(''); }
+  if (p) { S.hotel = { name: p.name, lat: p.lat, lon: p.lon, addr: addressOf(p) }; $('hotel').value = ''; changed(); msg(''); }
   else { render(); $('hotelName').textContent = error || `${t('notFound')}: ${v}. ${t('notFoundHint')}`; }
 };
 $('add').onclick = async () => { const v = $('name').value.trim(); if (v && !(await addLines([v])).length) $('name').value = ''; };
@@ -396,7 +429,7 @@ $('ask').onclick = async () => {
 
 // Share: itinerary dikodekan ke teks (base64url), tanpa server. Penerima menghitung rute yang sama.
 function encode() {
-  const json = JSON.stringify({ v: 2, s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note]) });
+  const json = JSON.stringify({ v: 2, s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr]) });
   const bin = String.fromCharCode(...new TextEncoder().encode(json));
   return 'i-' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -406,12 +439,13 @@ function decode(text) {
     const m = String(text).match(/i-([A-Za-z0-9_-]{20,20000})/);
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note]) => ({
+    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note, addr]) => ({
+      addr: String(addr || '').slice(0, 160),
       name: String(name).slice(0, 120), lat: Number(lat), lon: Number(lon),
       min: Math.min(480, Math.max(0, Number(min) || 0)), note: String(note || '').slice(0, 300) }));
     if (d.v !== 2 || !places.length || !places.every(inSG)) return null;
     const time = v => /^\d\d:\d\d$/.test(v) ? v : '';
-    const hotel = d.h ? { name: String(d.h[0]).slice(0, 120), lat: Number(d.h[1]), lon: Number(d.h[2]) } : null;
+    const hotel = d.h ? { name: String(d.h[0]).slice(0, 120), lat: Number(d.h[1]), lon: Number(d.h[2]), addr: String(d.h[3] || '').slice(0, 160) } : null;
     if (hotel && !inSG(hotel)) return null;
     const prefs = Object.fromEntries(['mrt', 'bus', 'walk', 'taxi'].map(m => [m, ['prefer', 'ok', 'avoid'].includes(d.f?.[m]) ? d.f[m] : 'ok']));
     return { places, prefs, hotel, fromHotel: !!d.a, toHotel: !!d.b, start: time(d.s) || '09:00', max: time(d.x) };
@@ -463,6 +497,10 @@ addEventListener('hashchange', () => receive(location.hash));
 }
 render();
 receive(location.hash);
+if (S.hotel && !S.hotel.addr && location.protocol.startsWith('http') && !window.claude) {
+  const h = S.hotel;
+  osm(`reverse?lat=${h.lat}&lon=${h.lon}`).then(r => { if (S.hotel === h) { h.addr = osmAddress(r); save(); render(); } }).catch(() => {});
+}
 setInterval(tick, 1000);
 (async () => {
   try {
