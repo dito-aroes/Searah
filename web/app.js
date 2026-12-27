@@ -140,8 +140,17 @@ function icon(name) {
   path.setAttribute('d', ICONS[name]); svg.append(path);
   return svg;
 }
-// Lencana berupa teks pendek; jalur MRT tetap memakai kode jalurnya.
+// Lambang transportasi untuk satu langkah; kunjungan dan waktu tunggu tidak punya.
+const stepIcon = s => ({ walk: 'walk', taxi: 'taxi', car: 'car', bus: 'bus', transfer: 'mrt', ride: s.mode === 'ferry' ? 'ferry' : s.mode === 'plane' ? 'plane' : 'mrt' })[s.kind];
+// Nomor bus atau kode jalur, ditulis dengan warna jalurnya.
+function lineChip(s) {
+  const line = s.kind === 'ride' || s.kind === 'bus' ? String(s.badge || '').trim() : '';
+  return line && line.toUpperCase() !== 'BUS' ? el('span', { className: 'badge line-chip', textContent: line, style: 'background:' + s.color }) : null;
+}
+const marker = s => stepIcon(s) ? el('span', { className: 'dot mark', style: 'background:' + s.color }, icon(stepIcon(s))) : el('span', { className: 'dot', style: 'background:' + s.color });
+// Lencana berupa lambang dan teks pendek; jalur MRT tetap memakai kode jalurnya.
 const badge = s => el('span', { className: 'badge', textContent: { walk: ['Jalan', 'Walk'], taxi: ['Taksi', 'Taxi'], car: ['Nyetir', 'Drive'], bus: ['Bus', 'Bus'], visit: ['Kunjung', 'Visit'], wait: ['Tunggu', 'Wait'] }[s.kind]?.[li()] ?? s.badge, style: 'background:' + s.color });
+const iconBadge = s => { const b = badge(s), name = stepIcon(s); if (name) b.prepend(icon(name)); return b; };
 const msg = t => $('msg').textContent = t;
 
 let lockedAt = null;
@@ -433,7 +442,7 @@ function liveCard() {
   const late = Math.round((s.end - s.planned) / MIN);
   const travel = { taxi: 'driving', car: 'driving', walk: 'walking' }[s.kind] || 'transit';
   box.replaceChildren(...[
-    el('div', { className: 'row' }, badge(s), el('span', { className: 'mut grow', textContent: `${S.index + 1}/${S.steps.length}` }),
+    el('div', { className: 'row' }, iconBadge(s), s.kind === 'bus' ? lineChip(s) : null, el('span', { className: 'mut grow', textContent: `${S.index + 1}/${S.steps.length}` }),
       el('b', { textContent: hm(s.end), style: 'color:#6fd08c' })),
     el('div', { className: 'big', textContent: tx(s.title) }),
     el('div', { className: 'mut', textContent: tx(s.detail) }),
@@ -499,8 +508,8 @@ function render() {
   if (typeof weatherBar === 'function') weatherBar();
   if (typeof showIncoming === 'function' && !$('incoming').hidden) showIncoming();
   $('steps').replaceChildren(...S.steps.map((s, i) => el('div', { className: ['step', s.kind, S.running && i < S.index ? 'done' : '', S.running && i === S.index ? 'now' : ''].join(' ') },
-    el('time', { textContent: hm(s.start) }), el('span', { className: 'dot', style: 'background:' + s.color }),
-    el('div', { className: 'body' }, el('b', { textContent: tx(s.title) }),
+    el('time', { textContent: hm(s.start) }), marker(s),
+    el('div', { className: 'body' }, lineChip(s), el('b', { textContent: tx(s.title) }),
       el('div', { className: 'mut', textContent: s.kind === 'visit' ? mins(s.minutes) : `${tx(s.detail)} · ${mins(s.minutes)}` }),
       warning(s),
       typeof timetable === 'function' ? timetable(s, i) : null,

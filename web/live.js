@@ -46,6 +46,12 @@ const Live = (() => {
     return s && s.exits.map(([l, lat, lon]) => [l, km({ lat, lon }, p)]).sort((x, y) => x[1] - y[1])[0]?.[0];
   };
   // Ubah satu itinerary Transitous menjadi langkah-langkah aplikasi.
+  // Data jadwal Singapura tidak menyertakan warna jalur, jadi pakai warna resmi MRT/LRT.
+  const SG_LINES = { NS: '#D42E12', EW: '#009645', CG: '#009645', NE: '#9900AA', CC: '#FA9E0D', CE: '#FA9E0D', DT: '#005EC4', TE: '#9D5B25', BP: '#748477', SK: '#748477', PG: '#748477' };
+  const inSG = () => !S.city || S.city.cc === 'SG';
+  const lineColor = (mode, line, given) => /^[0-9a-f]{6}$/i.test(given || '') ? '#' + given : (mode === 'train' && inSG() && SG_LINES[line]) || '#2563EB';
+  // Headsign seperti "TUAS LINK to PASIR RIS" menyebut seluruh jalur; yang dipakai hanya ujung arah kereta ini.
+  const towards = l => l.tripTo?.name && String(l.headsign || '').endsWith(` to ${l.tripTo.name}`) ? l.tripTo.name : l.headsign;
   // Jam berangkat jalur yang sama dari halte yang sama, dikumpulkan dari semua pilihan rute.
   const lineOf = l => l.displayName || l.routeShortName || l.routeLongName || '';
   const departures = (all, leg) => [...new Set(all.flatMap(i => i.legs || []).filter(l => l.mode === leg.mode && lineOf(l) === lineOf(leg) && l.from.name === leg.from.name).map(l => Date.parse(l.startTime)).filter(Boolean))].sort((x, y) => x - y);
@@ -65,9 +71,9 @@ const Live = (() => {
       const line = lineOf(l);
       const word = { bus: ['Bus', 'Bus'], ferry: ['Ferry', 'Ferry'], plane: ['Penerbangan', 'Flight'], train: ['Kereta', 'Train'] }[mode];
       const stops = (l.intermediateStops?.length || 0) + 1, track = l.from.track ? [` · peron ${l.from.track}`, ` · platform ${l.from.track}`] : ['', ''];
-      out.push({ kind: mode === 'bus' ? 'bus' : 'ride', mode, m, dep: departures(all, l), badge: line.slice(0, 8), color: /^[0-9a-f]{6}$/i.test(l.routeColor || '') ? '#' + l.routeColor : '#2563EB', minutes,
+      out.push({ kind: mode === 'bus' ? 'bus' : 'ride', mode, m, dep: departures(all, l), badge: line.slice(0, 8), color: lineColor(mode, line, l.routeColor), minutes,
         title: [`${word[0]} ${line} → turun ${l.to.name}`, `${word[1]} ${line} → alight at ${l.to.name}`],
-        detail: ['id', 'en'].map((lang, k) => [`${k ? 'From' : 'Dari'} ${l.from.name}`, l.headsign && `${k ? 'towards' : 'arah'} ${l.headsign}`, `${stops} ${k ? 'stops' : 'pemberhentian'}`].filter(Boolean).join(' · ') + track[k]) });
+        detail: ['id', 'en'].map((lang, k) => [`${k ? 'From' : 'Dari'} ${l.from.name}`, towards(l) && `${k ? 'towards' : 'arah'} ${towards(l)}`, `${stops} ${k ? (stops > 1 ? 'stops' : 'stop') : 'pemberhentian'}`].filter(Boolean).join(' · ') + track[k]) });
     });
     // Waktu tunggu di halte ikut dihitung pada langkah naik pertama.
     const spare = Math.round(it.duration / 60) - out.reduce((n, s) => n + s.minutes, 0);
@@ -199,7 +205,21 @@ function loading(text, n, total) {
 // Baris jadwal keberangkatan untuk satu langkah naik kendaraan.
 function timetable(s, i) {
   if (!s.req) return null;
-  const next = (s.dep || []).filter(at => at >= s.start - 60000).slice(0, 4);
+  // Hanya jadwal di sekitar jam langkah ini; jadwal dari rencana lama disembunyikan sampai dicek ulang.
+  const next = (s.dep || []).filter(at => at >= s.start - 60000 && at <= s.start + 45 * 60000).slice(0, 4);
   return el('div', { className: 'times' }, next.length ? el('span', { textContent: `${t('times')}: ${next.map(hm).join(' · ')}` }) : s.checked ? el('span', { textContent: t('noTimes') }) : null,
     btn(t('checkTimes'), () => Live.refresh(i), { className: 'swap' }));
+}
+
+// Langkah yang tersimpan sebelum warna jalur dan arah diperbaiki ikut dibetulkan.
+{
+  const SG_OLD = { NS: '#D42E12', EW: '#009645', CG: '#009645', NE: '#9900AA', CC: '#FA9E0D', CE: '#FA9E0D', DT: '#005EC4', TE: '#9D5B25', BP: '#748477', SK: '#748477', PG: '#748477' };
+  let fixed = false;
+  for (const s of !S.city || S.city.cc === 'SG' ? S.steps || [] : []) {
+    if (s.kind !== 'ride' || s.color !== '#2563EB' || !SG_OLD[s.badge]) continue;
+    s.color = SG_OLD[s.badge];
+    s.detail = s.detail?.map(d => d.replace(/(arah|towards) [^·]+? to ([^·]+?)( ·|$)/, '$1 $2$3').replace('· 1 stops', '· 1 stop'));
+    fixed = true;
+  }
+  if (fixed) { save(); setTimeout(render); }
 }

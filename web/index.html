@@ -176,7 +176,9 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 .badge{display:inline-block;color:#fff;border-radius:7px;padding:2px 8px;font-size:12px;font-weight:700}
 .step{display:flex;gap:12px;position:relative;padding:11px 0}
 .step time{width:40px;flex:none;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;padding-top:2px}
-.dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:6px;position:relative}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;margin:6px 8px 0;position:relative}
+.dot.mark{width:26px;height:26px;margin:0;display:flex;align-items:center;justify-content:center;color:#fff}.dot.mark .ic{width:16px;height:16px;margin:0}.dot.mark::after{left:12px;top:29px;height:calc(100% + 8px)}
+.line-chip{margin-right:7px;vertical-align:1px}.badge .ic{width:14px;height:14px;margin-right:5px;vertical-align:-2px}
 .dot::after{content:"";position:absolute;left:4px;top:13px;width:2px;height:calc(100% + 24px);background:var(--line)}
 .step:last-child .dot::after{display:none}
 .step .body{min-width:0;flex:1;overflow:hidden}.step.visit b{font-size:16px}.step:not(.visit) b{font-weight:500}
@@ -269,23 +271,23 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=21"></script>
-<script src="hours.js?v=21"></script>
-<script src="engine.js?v=21"></script>
-<script src="app.js?v=21"></script>
-<script src="modes.js?v=21"></script>
-<script src="notify.js?v=21"></script>
-<script src="gps.js?v=21"></script>
-<script src="weather.js?v=21"></script>
-<script src="here.js?v=21"></script>
-<script src="order.js?v=21"></script>
-<script src="export.js?v=21"></script>
-<script src="places.js?v=21"></script>
-<script src="live.js?v=21"></script>
-<script src="trip.js?v=21"></script>
-<script src="profile.js?v=21"></script>
-<script src="journey.js?v=21"></script>
-<script src="update.js?v=21"></script>
+<script src="data.js?v=22"></script>
+<script src="hours.js?v=22"></script>
+<script src="engine.js?v=22"></script>
+<script src="app.js?v=22"></script>
+<script src="modes.js?v=22"></script>
+<script src="notify.js?v=22"></script>
+<script src="gps.js?v=22"></script>
+<script src="weather.js?v=22"></script>
+<script src="here.js?v=22"></script>
+<script src="order.js?v=22"></script>
+<script src="export.js?v=22"></script>
+<script src="places.js?v=22"></script>
+<script src="live.js?v=22"></script>
+<script src="trip.js?v=22"></script>
+<script src="profile.js?v=22"></script>
+<script src="journey.js?v=22"></script>
+<script src="update.js?v=22"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>

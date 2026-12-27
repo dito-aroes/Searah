@@ -33,7 +33,7 @@ function popup(title, lead, steps) {
   d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: title })),
     el('p', { textContent: lead }),
     steps.length ? el('h3', { textContent: t('nextRoute') }) : el('p', { className: 'mut', textContent: t('lastStop') }),
-    ...steps.map(s => el('div', { className: 'leg' }, badge(s), el('div', {}, el('b', { textContent: tx(s.title) }), el('div', { className: 'mut', textContent: `${tx(s.detail)} · ${mins(s.minutes)}` })))),
+    ...steps.map(s => el('div', { className: 'leg' }, iconBadge(s), el('div', {}, el('b', { textContent: tx(s.title) }), el('div', { className: 'mut', textContent: `${tx(s.detail)} · ${mins(s.minutes)}` })))),
     btn(t('ok'), () => d.close(), { className: 'pri' }));
   if (!d.open) d.showModal();
   navigator.vibrate?.(200);
