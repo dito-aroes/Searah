@@ -88,7 +88,7 @@ function weatherBar() {
     el('div', { className: 'actions' }, ...[
       (rain || soon) && outdoors ? btn(t('indoorFirst'), indoorFirst) : null,
       (rain || soon) && places.length ? btn(t('ideas'), indoorIdeas) : null,
-      S.backup ? btn(t('undo'), restoreOriginal) : null,
+      S.backup && typeof restoreOriginal === 'function' ? btn(t('undo'), restoreOriginal) : null,
       !S.running && typeof hereButton === 'function' ? hereButton() : null].filter(Boolean))].filter(Boolean));
 }
 document.addEventListener('visibilitychange', loadWeather);

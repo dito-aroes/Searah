@@ -5,7 +5,13 @@ let S = { lang: 'id', gps: false, via: {}, places: [], start: '09:00', prefs: { 
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 // [Indonesia, English]
+// Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
+let arranging = false, showPast = false;
 const TEXT = {
+  notBest: ['Urutan ini belum optimal', 'This order is not optimal'], longer: ['lebih lama di jalan', 'more travel time'], farther: ['lebih jauh', 'farther'],
+  closedMore: ['ada tempat yang sudah tutup saat kamu tiba', 'some places will be closed when you arrive'], useBest: ['Pakai urutan optimal', 'Use the best order'],
+  showPast: ['langkah sudah lewat', 'past steps'], visitedMark: ['✓ sudah dikunjungi', '✓ visited'],
+  arrange: ['⇅ Atur urutan', '⇅ Rearrange'], arranged: ['✓ Selesai mengatur', '✓ Done rearranging'],
   plan: ['Rencana', 'Plan'], go: ['Jalan', 'Go'], startAt: ['Mulai', 'Start'], transport: ['Transportasi', 'Transport'],
   walk: ['Jalan kaki', 'Walking'], taxi: ['Taksi / Grab', 'Taxi / Grab'], fastest: ['Tercepat (umum)', 'Fastest (public)'],
   itin: ['Itinerary (baris pertama = titik awal)', 'Itinerary (first row = starting point)'],
@@ -206,7 +212,10 @@ async function resolve(text) {
   return inSG(p) ? p : null;
 }
 
-function changed() { S.steps = []; S.running = false; S.index = 0; save(); render(); }
+function changed() {
+  if (S.running && S.steps.length && S.places.length && typeof replan === 'function') return replan();
+  S.steps = []; S.running = false; S.index = 0; save(); render();
+}
 
 // Satu pencarian saja dalam satu waktu: ketukan ulang tidak menggandakan daftar.
 function lock(on) {
@@ -236,20 +245,24 @@ async function addLines(lines) {
 
 function move(i, d) {
   const j = i + d;
-  if (j < 0 || j >= S.places.length) return;
+  if (j < (S.running ? openPlaces().start : 0) || j >= S.places.length) return;
   [S.places[i], S.places[j]] = [S.places[j], S.places[i]];
   changed();
 }
 
 let openRow = null;
 function renderList() {
+  const fixed = S.running && typeof openPlaces === 'function' ? openPlaces().start : 0;
   $('list').replaceChildren(...S.places.map((p, i) => {
-    const open = openRow === p.name;
+    const open = openRow === p.name && !arranging;
     const minutes = d => { p.min = Math.max(0, p.min + d); changed(); };
     return el('div', { className: 'place' },
       el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
         el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, (p.last ? '📌 ' : '') + tx(p.name), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '🕘 ' + hoursText(p) })),
-        el('span', { className: 'mut', textContent: `${p.min} m` })),
+        el('span', { className: 'mut', textContent: i < fixed ? t('visitedMark') : arranging ? '' : `${p.min} m` })),
+      arranging && i >= fixed ? el('div', { className: 'arrows' },
+        btn('↑', () => move(i, -1), { 'aria-label': t('up'), disabled: i === fixed }),
+        btn('↓', () => move(i, 1), { 'aria-label': t('down'), disabled: i === S.places.length - 1 })) : null,
       open ? el('div', { className: 'tools' },
         el('p', { style: 'margin:0 0 10px' }, el('span', { className: 'mut', textContent: whereIs(p) + ' · ' }), mapLink(p)),
         HOURS[p.name]?.tip ? el('p', { className: 'mut', textContent: tx(HOURS[p.name].tip), style: 'margin:0 0 10px' }) : null,
@@ -269,6 +282,9 @@ function renderList() {
     S.places = []; delete S.backup; changed(); msg('');
   }, { className: 'ghost', disabled: busy })));
   if (S.places.length > 2) $('list').append(el('p', { className: 'mut', textContent: t('firstHint') }));
+  if (S.places.length > 1) $('list').prepend(btn(t(arranging ? 'arranged' : 'arrange'), () => { arranging = !arranging; renderList(); }, { className: 'swap' + (arranging ? ' sel' : '') }));
+  const banner = typeof orderBanner === 'function' ? orderBanner() : null;
+  if (banner) $('list').prepend(banner);
   if (S.places.length > 1) $('list').prepend(el('p', { className: 'mut', textContent: `${t('direction')}: ${Engine.areas(route()).join(' → ')}` }));
   $('opt').disabled = S.places.length < 3;
   $('make').disabled = route().length < 2;
@@ -401,6 +417,10 @@ function render() {
     node.classList.add('tap');
     node.onclick = e => { if (!e.target.closest('a, button')) window.open(href, '_blank', 'noopener'); };
   });
+  if (S.running && S.index > 0 && typeof orderCheck === 'function') {
+    [...$('steps').children].forEach((node, i) => { node.hidden = !showPast && i < S.index; });
+    $('steps').prepend(btn(`${showPast ? '▾' : '▸'} ${S.index} ${t('showPast')}`, () => { showPast = !showPast; render(); }, { className: 'past' }));
+  }
   if (!S.steps.length) $('steps').append(el('div', { className: 'empty' }, el('span', { className: 'mut', textContent: t('noPlan') })));
 }
 
@@ -429,18 +449,10 @@ $('addPaste').onclick = async () => { $('paste').value = (await addLines($('past
 $('openAdd').onclick = () => $('d-add').showModal();
 $('openShare').onclick = () => $('d-share').showModal();
 for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.target === d || 'close' in e.target.dataset) d.close(); };
-// Urutkan dengan memperhitungkan jam buka, lalu buang data bantu.
-const order = (list, fixedEnd) => Engine.optimize(list.map(withHours), S.prefs, fixedEnd, minutesOf(S.start)).map(({ hr, ...p }) => p);
 $('opt').onclick = () => {
   delete S.backup;
-  const h = S.hotel && { ...S.hotel, min: 0, note: '' };
-  const pin = S.places.find(p => p.last);
-  const list = pin ? [...S.places.filter(p => p !== pin), pin] : S.places;
-  if (h && S.fromHotel) {
-    const end = !pin && S.toHotel;
-    S.places = order([h, ...list, ...(end ? [h] : [])], !!pin || end).slice(1, end ? -1 : undefined);
-  } else if (h && S.toHotel && !pin) S.places = order([...list, h], true).slice(0, -1);
-  else S.places = order(list, !!pin);
+  const { list, start } = bestOrder();
+  S.places = [...S.places.slice(0, start), ...list];
   changed();
 };
 $('make').onclick = () => {
