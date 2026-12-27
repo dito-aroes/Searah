@@ -32,7 +32,7 @@ function openProfile() {
   sheetBox(t('profile'), name, profileExtra(),
     pair(t('units'), [['metric', t('metric')], ['imperial', t('imperial')]], S.units || 'metric', v => { S.units = v; }),
     pair(t('offline'), [[true, t('offOn')], [false, t('offOff')]], !!S.offline, setOffline),
-    ...[[t('newTrip'), onboarding], [t('miles'), showMiles], [t('stamps'), showStamps], [t('budget'), showBudget], [t('info'), showInfo], [t('ride'), showRide], [t('pushT'), pushSheet], [t('recap'), showRecap]].map(([label, open]) => btn(label, () => open(), { className: 'mode' })));
+    ...[[t('newTrip'), onboarding], [t('miles'), showMiles], [t('stamps'), showStamps], [t('budget'), showBudget], [t('info'), showInfo], [t('ride'), showRide], [t('recap'), showRecap]].map(([label, open]) => btn(label, () => open(), { className: 'mode' })));
 }
 async function setOffline(on) {
   S.offline = on; Live.persist();
