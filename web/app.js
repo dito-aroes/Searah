@@ -491,6 +491,7 @@ function liveCard() {
 function tick() {
   if (typeof gpsSync === 'function') gpsSync();
   if (typeof remind === 'function') remind();
+  if (typeof Live !== 'undefined') Live.freshen();
   if (!S.running || !$('left')) return;
   const s = S.steps[S.index], left = s.end - Date.now();
   const sec = Math.max(0, Math.round(left / 1000));

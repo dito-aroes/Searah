@@ -7,6 +7,7 @@ Object.assign(TEXT, {
   hi: ['Halo', 'Hi'], exploring: ['kamu sedang menjelajah', 'you are now exploring'],
   cNear: ['Terdekat', 'Near me'], nearBusy: ['Mencari posisimu…', 'Finding your location…'], nearDenied: ['Lokasi tidak bisa diakses. Aktifkan izin lokasi untuk Searah.', 'Location is unavailable. Allow location access for Searah.'], nearNone: ['Belum ada tempat yang ketemu di sekitarmu. Coba ketik namanya.', 'Nothing found around you yet. Try typing a name.'],
   wasToday: ['Sudah dikunjungi di perjalanan ini', 'Already visited on this trip'], inPlan: ['Sudah ada di jadwal', 'Already in your plan'], wasHere: ['Kamu pernah ke sini', 'You have been here'], addAgain: ['Tambahkan lagi?', 'Add it again?'],
+  posNow: ['Sekarang, lalu balik ke', 'Now, then come back to'], posHome: ['Sebelum pulang ke hotel', 'Before going back to the hotel'],
   pickOne: ['Pilih yang kamu maksud.', 'Pick the one you mean.'], already: ['sudah ada di daftar', 'already on your list'],
   areaAsk: ['Aktifkan lokasi', 'Turn on location'], areaOut: ['Di luar Singapura', 'Outside Singapore'],
 });
@@ -82,6 +83,30 @@ function sheet(title, ...nodes) {
   d.replaceChildren(el('div', { className: 'sheet-head' }, el('h2', { textContent: title }), btn('✕', () => d.close(), { className: 'ghost' })), ...nodes.filter(Boolean));
   if (!d.open) d.showModal();
 }
+// Semua celah yang bisa disisipi di sisa perjalanan.
+function positionChoices(place, places, item) {
+  const now = S.running ? S.steps[S.index] : null, here = now?.kind === 'visit' ? tx(now.title) : null;
+  const home = S.hotel && S.toHotel;
+  const next = here ? `${t('posAfter')} ${here}` : t('posNext');
+  const list = [];
+  // Pergi sekarang juga, lalu kembali menghabiskan sisa waktu di tempat ini.
+  if (here && S.places.some(p => String(p.name) === String(now.title))) list.push(btn(`${t('posNow')} ${here}`, () => { $('d-mode').close(); goNow(place); }, { className: 'mode' }));
+  if (!places.length) { if (S.running) list.push(item(home ? `${next}, ${t('posHome').toLowerCase()}` : next, 0)); else list.push(item(t('posLast'), 0)); return list; }
+  list.push(item(next, 0), ...places.slice(0, -1).map((p, i) => item(`${t('posAfter')} ${tx(p.name)}`, i + 1)), item(home ? t('posHome') : t('posLast'), places.length));
+  return list;
+}
+function goNow(place) {
+  const s = S.steps[S.index], { places, start } = openPlaces();
+  const current = S.places.find(p => String(p.name) === String(s.title));
+  const left = Math.max(5, Math.round((s.end - Date.now()) / MIN));
+  const added = uniquePlace(place);
+  const { stick, ...again } = uniquePlace({ ...current, min: left });
+  keepOriginal();
+  s.minutes = Math.max(0, Math.round((Date.now() - s.start) / MIN)); s.end = Date.now();
+  applyOpen(start, [added, again, ...places]);
+  if (S.steps[S.index + 1]) jumpTo(S.index + 1);
+}
+
 function choosePosition(place) {
   const { places } = openPlaces();
   const item = (label, k, extra = '') => btn(label, () => { $('d-mode').close(); insertPlace(place, k); }, { className: 'mode ' + extra });
@@ -90,9 +115,7 @@ function choosePosition(place) {
     again ? el('div', { className: 'warn', textContent: `${again}. ${t('addAgain')}`, style: 'margin:0 0 10px' }) : '',
     el('div', { className: 'wrap', style: 'margin:0 0 10px' }, favButton(place, () => choosePosition(place))),
     item(t('posBest'), null, 'on'),
-    places.length ? item(t('posNext'), 0) : null,
-    ...places.slice(0, -1).map((p, i) => item(`${t('posAfter')} ${tx(p.name)}`, i + 1)),
-    item(t('posLast'), places.length));
+    ...positionChoices(place, places, item));
 }
 // Tab "Terdekat": posisi diambil saat dibuka, lalu tempat di sekitar dicari di peta.
 let nearPos = null, nearList = [], nearState = '';

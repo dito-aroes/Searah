@@ -2,7 +2,7 @@
 // Data bawaan Singapura hanya dipakai bila layanan online gagal.
 Object.assign(TEXT, {
   loadRoute: ['Menghitung rute', 'Working out your route'], loadPlace: ['Mencari tempat', 'Finding places'], loadCity: ['Menyiapkan kota', 'Preparing the city'],
-  times: ['Jadwal', 'Departures'], checkTimes: ['Cek jadwal', 'Check times'], noTimes: ['Tidak ada keberangkatan lagi di data ini.', 'No more departures in this data.'],
+  times: ['Jadwal (bukan realtime)', 'Timetable (not live)'], checkTimes: ['Cek jadwal', 'Check times'], noTimes: ['Tidak ada keberangkatan lagi di data ini.', 'No more departures in this data.'],
   estLeg: ['perkiraan, rute online belum tersedia', 'estimate, live route not available'],
 });
 
@@ -71,7 +71,8 @@ const Live = (() => {
       const line = lineOf(l);
       const word = { bus: ['Bus', 'Bus'], ferry: ['Ferry', 'Ferry'], plane: ['Penerbangan', 'Flight'], train: ['Kereta', 'Train'] }[mode];
       const stops = (l.intermediateStops?.length || 0) + 1, track = l.from.track ? [` · peron ${l.from.track}`, ` · platform ${l.from.track}`] : ['', ''];
-      out.push({ kind: mode === 'bus' ? 'bus' : 'ride', mode, m, dep: departures(all, l), badge: line.slice(0, 8), color: lineColor(mode, line, l.routeColor), minutes,
+      const stop = l.from.stopId && { id: l.from.stopId, head: l.headsign || '', line };
+      out.push({ kind: mode === 'bus' ? 'bus' : 'ride', mode, m, stop, dep: departures(all, l), badge: line.slice(0, 8), color: lineColor(mode, line, l.routeColor), minutes,
         title: [`${word[0]} ${line} → turun ${l.to.name}`, `${word[1]} ${line} → alight at ${l.to.name}`],
         detail: ['id', 'en'].map((lang, k) => [`${k ? 'From' : 'Dari'} ${l.from.name}`, towards(l) && `${k ? 'towards' : 'arah'} ${towards(l)}`, `${stops} ${k ? (stops > 1 ? 'stops' : 'stop') : 'pemberhentian'}`].filter(Boolean).join(' · ') + track[k]) });
     });
@@ -143,16 +144,37 @@ const Live = (() => {
   const uses = (it, kind) => it.legs?.some(l => kind === 'bus' ? isBus(l) : RAIL.includes(l.mode)) && !it.legs.some(l => l.mode !== 'WALK' && (kind === 'bus' ? RAIL.includes(l.mode) : isBus(l)));
   const walkSeconds = it => it.legs.filter(l => l.mode === 'WALK').reduce((n, l) => n + l.duration, 0);
   const earliest = list => list.filter(i => i.legs?.some(l => l.mode !== 'WALK')).sort((x, y) => Date.parse(x.endTime) - Date.parse(y.endTime))[0];
-  // Cek ulang jam berangkat mulai sekarang, tanpa mengubah jadwal.
-  async function refresh(i) {
+  // Jadwal dari peron itu sendiri, mulai sekarang: jalur dan arah yang sama.
+  async function fromPlatform(stop, at) {
+    const res = await fetch(`https://api.transitous.org/api/v1/stoptimes?stopId=${encodeURIComponent(stop.id)}&time=${new Date(at).toISOString()}&n=60`);
+    if (!res.ok) throw new Error('times ' + res.status);
+    const found = ((await res.json()).stopTimes || []).filter(x => x.headsign === stop.head && [x.displayName, x.routeShortName, x.routeLongName].includes(stop.line));
+    return [...new Set(found.map(x => Date.parse(x.place?.departure)).filter(Boolean))].sort((a, b) => a - b).slice(0, 12);
+  }
+  // Cek ulang jam berangkat mulai sekarang, tanpa mengubah jadwal. `quiet` = di belakang layar.
+  async function refresh(i, quiet) {
     const step = S.steps[i], job = step.req;
-    loading(TEXT.loadRoute[li()]);
+    if (!quiet) loading(TEXT.loadRoute[li()]);
+    step.depAt = Date.now();
     try {
-      const all = await ask({ ...job, at: Math.max(Date.now(), step.start - 5 * 60000) }, ['TRANSIT']);
-      const same = all.flatMap(it => toSteps(it, job.a, job.b, all)).find(s => String(s.title) === String(step.title));
-      step.dep = same?.dep || []; step.checked = true; save();
-    } catch { msg(TEXT.netFail[li()]); }
-    loading(null); render();
+      const at = Math.max(Date.now(), step.start) - 60000;
+      let dep = step.stop ? await fromPlatform(step.stop, at) : [];
+      if (!dep.length) {
+        const all = await ask({ ...job, at }, ['TRANSIT']);
+        dep = all.flatMap(it => toSteps(it, job.a, job.b, all)).find(s => String(s.title) === String(step.title))?.dep || [];
+      }
+      // Langkahnya mungkin sudah diganti selagi menunggu.
+      const now = S.steps.find(s => s === step);
+      if (now) { now.dep = dep; now.checked = true; save(); }
+    } catch { if (!quiet) msg(TEXT.netFail[li()]); }
+    if (!quiet) loading(null);
+    render();
+  }
+  // Langkah yang sedang dijalani selalu memakai jadwal terbaru.
+  function freshen() {
+    const s = S.running ? S.steps[S.index] : null;
+    if (!s?.req || !['ride', 'bus'].includes(s.kind) || window.claude || document.hidden || Date.now() - (s.depAt || 0) < 3 * 60000) return;
+    refresh(S.index, true);
   }
 
   const want = (a, b, prefs, mode) => ({ a: point(a), b: point(b), prefs: { ...prefs }, mode, key: keyOf(point(a), point(b), prefs, mode) });
@@ -294,7 +316,7 @@ const Live = (() => {
   }
 
   function clear() { cache.clear(); failed.clear(); persist(); }
-  return { stopsNear, findStops, fromStop, refresh, travel, options, estimate, refine, sights, nearby, food, clear, persist, retry: () => failed.clear(), cache };
+  return { freshen, stopsNear, findStops, fromStop, refresh, travel, options, estimate, refine, sights, nearby, food, clear, persist, retry: () => failed.clear(), cache };
 })();
 
 // Layar tunggu: garis rute bergerak.
@@ -315,7 +337,9 @@ function nightWarning(s) {
 function timetable(s, i) {
   if (!s.req || !['ride', 'bus'].includes(s.kind)) return null;
   // Hanya jadwal di sekitar jam langkah ini; jadwal dari rencana lama disembunyikan sampai dicek ulang.
-  const next = (s.dep || []).filter(at => at >= s.start - 60000 && at <= s.start + 45 * 60000).slice(0, 4);
+  // Untuk langkah yang sedang dijalani, hitung dari jam sekarang.
+  const from = S.running && i === S.index ? Math.max(s.start, Date.now()) : s.start;
+  const next = (s.dep || []).filter(at => at >= from - 60000 && at <= from + 45 * 60000).slice(0, 4);
   return el('div', { className: 'times' }, next.length ? el('span', { textContent: `${t('times')}: ${next.map(hm).join(' · ')}` }) : s.checked ? el('span', { textContent: t('noTimes') }) : null,
     btn(t('checkTimes'), () => Live.refresh(i), { className: 'swap' }));
 }
