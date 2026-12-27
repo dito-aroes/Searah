@@ -48,6 +48,21 @@ function orderCheck() {
   }
   return check;
 }
+// Hapus tempat langsung dari pratinjau jadwal, hanya untuk yang belum dikunjungi.
+function removeButton(step) {
+  if (step.kind !== 'visit') return null;
+  const { places, start } = openPlaces();
+  const place = places.find(p => String(p.name) === String(step.title));
+  if (!place) return null;
+  return btn(`🗑️ ${t('remove')}`, e => {
+    const b = e.currentTarget;
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = t('sureRemove'); return; }
+    keepOriginal();
+    const y = scrollY;
+    applyOpen(start, places.filter(p => p !== place));
+    scrollTo(0, y);
+  }, { className: 'swap drop' });
+}
 function orderBanner() {
   const c = orderCheck();
   if (!c) return null;

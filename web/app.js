@@ -8,6 +8,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
 let arranging = false, showPast = false;
 const TEXT = {
+  sureRemove: ['Yakin hapus?', 'Remove it?'],
   notBest: ['Urutan ini belum optimal', 'This order is not optimal'], longer: ['lebih lama di jalan', 'more travel time'], farther: ['lebih jauh', 'farther'],
   closedMore: ['ada tempat yang sudah tutup saat kamu tiba', 'some places will be closed when you arrive'], useBest: ['Pakai urutan optimal', 'Use the best order'],
   showPast: ['langkah sudah lewat', 'past steps'], visitedMark: ['✓ sudah dikunjungi', '✓ visited'],
@@ -409,6 +410,7 @@ function render() {
     el('div', { className: 'body' }, el('b', { textContent: tx(s.title) }),
       el('div', { className: 'mut', textContent: s.kind === 'visit' ? `${s.minutes} m` : `${tx(s.detail)} · ${s.minutes} m` }),
       warning(s),
+      typeof removeButton === 'function' ? removeButton(s) : null,
       typeof modeButton === 'function' && s.key && s.key !== S.steps[i - 1]?.key ? el('div', { className: 'wrap' }, mapButton(i), modeButton(i) || '') : null))));
   // Ketuk langkah perjalanan untuk membuka rutenya.
   if (typeof legMap === 'function') [...$('steps').children].forEach((node, i) => {
