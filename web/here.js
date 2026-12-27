@@ -12,6 +12,7 @@ function restoreOriginal() {
   const visited = S.places.slice(0, start), done = new Set(visited.map(p => String(p.name)));
   const list = S.backup.filter(p => !done.has(String(p.name)));
   delete S.backup;
+  S.order = 'best';
   applyOpen(start, list.length ? list : places);
   save(); render();
 }

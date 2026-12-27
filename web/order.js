@@ -11,7 +11,9 @@ function bestOrder(from) {
   const now = S.running ? clockNow() : minutesOf(S.start);
   const run = (list, fixedEnd) => Engine.optimize(list.map(withHours), S.prefs, fixedEnd, now).map(({ hr, ...p }) => p);
   let list = places;
-  if (places.length > 1) {
+  const mode = S.order || 'best';
+  if (mode !== 'best') list = grouped(mode, origin, places, end, run);
+  else if (places.length > 1) {
     if (origin) {
       const tail = !pin && end;
       list = run([origin, ...places, ...(tail ? [end] : [])], !!pin || !!tail).slice(1, tail ? -1 : undefined);
@@ -19,6 +21,29 @@ function bestOrder(from) {
     else list = run(places, !!pin);
   }
   return { list, origin, end, start };
+}
+
+// Mode indoor/outdoor dulu: urutkan per kelompok, masing-masing mulai dari ujung kelompok sebelumnya.
+function grouped(mode, origin, places, end, run) {
+  const pin = places.find(p => p.last);
+  const groups = [p => !['mix', 'out'].includes(ioOf(p)), p => ioOf(p) === 'mix', p => ioOf(p) === 'out'];
+  if (mode === 'out') groups.reverse();
+  const parts = groups.map(match => places.filter(p => p !== pin && match(p))).filter(g => g.length);
+  const list = [];
+  parts.forEach((group, i) => {
+    const from = list.at(-1) || origin;
+    const tail = i === parts.length - 1 ? pin || end : null;
+    if (from) list.push(...run([from, ...group, ...(tail ? [tail] : [])], !!tail).slice(1, tail ? -1 : undefined));
+    else list.push(...run(group, false));
+  });
+  return pin ? [...list, pin] : list;
+}
+
+// Ganti mode urutan lalu susun ulang sisa rute. Menekan mode yang sama = optimalkan lagi.
+function setOrder(mode) {
+  S.order = mode;
+  keepOriginal();
+  optimiseNow();
 }
 
 // Waktu tempuh, jarak, dan jumlah tempat yang sudah tutup untuk satu urutan.
@@ -39,7 +64,7 @@ let checkKey = '', check = null;
 function orderCheck() {
   const open = openPlaces();
   if (open.places.length < 3) return null;
-  const key = JSON.stringify([open.places.map(p => [p.name, p.min, p.open, p.close, p.last]), open.origin?.name, S.prefs, S.start, S.toHotel, S.fromHotel, S.hotel?.name, S.via]);
+  const key = JSON.stringify([open.places.map(p => [p.name, p.min, p.open, p.close, p.last]), open.origin?.name, S.prefs, S.order, S.start, S.toHotel, S.fromHotel, S.hotel?.name, S.via]);
   if (key !== checkKey) {
     checkKey = key;
     const best = bestOrder(), a = measure(open.places, best.origin, best.end), b = measure(best.list, best.origin, best.end);
@@ -66,7 +91,6 @@ function removeButton(step) {
 }
 // Susun ulang semua tempat yang belum dikunjungi, mulai dari posisi sekarang.
 function optimiseNow() {
-  S.rain = false;
   const done = () => {
     const names = openPlaces().places.map(p => tx(p.name));
     const d = $('d-alert');
