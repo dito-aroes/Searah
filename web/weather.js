@@ -36,6 +36,7 @@ function openPlaces() {
 }
 // Terapkan daftar baru untuk bagian yang belum dijalani, lalu susun ulang jadwal.
 function applyOpen(start, list) {
+  if (typeof placeFixed === 'function' && list.some(p => p.fix)) list = placeFixed(list, openPlaces().origin);
   S.places = [...S.places.slice(0, start), ...list];
   if (S.running) return replan();
   const had = S.steps.length && S.tab === 'go';

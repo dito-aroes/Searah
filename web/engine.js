@@ -181,8 +181,11 @@
   const clockMin = ms => Math.floor(ms / MIN + (self.zoneOffset ? self.zoneOffset(ms) : 480)) % 1440;
   const waitStep = (name, open, until, dest) => ({ kind: 'wait', title: [`Tunggu ${name} buka`, `Wait for ${name} to open`], detail: [`Buka ${open}`, `Opens ${open}`], badge: '', color: '#8A6D1D', minutes: 0, until, dest });
   const opensAt = (open, ms) => ms + (toMin(open) - clockMin(ms)) * MIN;
+  const bookingStep = (name, time, until, dest) => ({ ...waitStep(name, time, until, dest), title: [`Tunggu jam booking ${name}`, `Wait for your booking at ${name}`], detail: [`Booking ${time}`, `Booked for ${time}`] });
   // Peringatan jam buka untuk satu kunjungan, dihitung dari jadwal saat ini.
   function advice(s) {
+    const late = s.fix ? Math.round((s.start - s.fix) / MIN) : 0;
+    if (late > 1) return [`Telat ${late} menit dari jam booking ${hhmm(clockMin(s.fix))}`, `${late} minutes late for your ${hhmm(clockMin(s.fix))} booking`];
     const h = s.hr;
     if (!h) return null;
     const from = clockMin(s.start), end = from + s.minutes, mid = from + s.minutes / 2;
@@ -203,8 +206,11 @@
       }
       if (p.min <= 0) return;
       const h = p.hr || undefined, dest = { lat: p.lat, lon: p.lon };
-      if (h?.open && t < opensAt(h.open, start)) add([waitStep(p.name, h.open, opensAt(h.open, start), dest)]);
-      add([{ kind: 'visit', title: p.name, detail: p.note || ['Waktunya menikmati', 'Enjoy your visit'], badge: '', color: '#0F9D8A', minutes: p.min, hr: h, dest }]);
+      // Jam booking: tiba lebih awal berarti menunggu sampai jam itu.
+      const fix = p.fix ? opensAt(p.fix, start) : null;
+      if (fix && t < fix) add([bookingStep(p.name, p.fix, fix, dest)]);
+      else if (h?.open && t < opensAt(h.open, start)) add([waitStep(p.name, h.open, opensAt(h.open, start), dest)]);
+      add([{ kind: 'visit', title: p.name, detail: p.note || ['Waktunya menikmati', 'Enjoy your visit'], badge: '', color: '#0F9D8A', minutes: p.min, hr: h, dest, ...(fix && { fix }) }]);
     });
     schedule(steps, 0, start);
     steps.forEach(s => s.planned = s.end);
@@ -219,7 +225,8 @@
     const fresh = legSteps.map(s => ({ ...s, key }));
     const visit = steps[from + count];
     const arrive = at + fresh.reduce((n, s) => n + s.minutes, 0) * MIN;
-    if (visit?.hr?.open && arrive < opensAt(visit.hr.open, at)) fresh.push(waitStep(visit.title, visit.hr.open, opensAt(visit.hr.open, at), visit.dest));
+    if (visit?.fix && arrive < visit.fix) fresh.push(bookingStep(visit.title, hhmm(clockMin(visit.fix)), visit.fix, visit.dest));
+    else if (visit?.hr?.open && arrive < opensAt(visit.hr.open, at)) fresh.push(waitStep(visit.title, visit.hr.open, opensAt(visit.hr.open, at), visit.dest));
     steps.splice(from, count, ...fresh);
     schedule(steps, from, at);
     fresh.forEach(s => s.planned = s.end);

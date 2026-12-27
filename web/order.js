@@ -20,7 +20,47 @@ function bestOrder(from) {
     } else if (end && !pin) list = run([...places, end], true).slice(0, -1);
     else list = run(places, !!pin);
   }
-  return { list, origin, end, start };
+  return { list: placeFixed(list, origin), origin, end, start };
+}
+
+// Tempat ber-jam booking disisipkan di posisi paling akhir yang masih keburu; yang lain mengelilinginya.
+function placeFixed(list, origin) {
+  const booked = list.filter(p => p.fix).sort((a, b) => a.fix.localeCompare(b.fix));
+  if (!booked.length) return list;
+  const now = S.running ? S.steps[S.index] : null;
+  const from = now ? Math.max(Date.now(), now.kind === 'visit' ? now.end : 0) : atTime(S.start);
+  const lead = origin ? [{ ...withHours(origin), min: 0 }] : [];
+  const onTime = order => {
+    const steps = Engine.plan([...lead, ...order.map(withHours)], from, S.prefs, S.via);
+    return steps.every(s => !s.fix || s.start <= s.fix + MIN);
+  };
+  let result = list.filter(p => !p.fix);
+  for (const place of booked) {
+    let k = result.length;
+    while (k > 0 && !onTime([...result.slice(0, k), place, ...result.slice(k)])) k--;
+    result = [...result.slice(0, k), place, ...result.slice(k)];
+  }
+  return result;
+}
+
+// Pasang atau hapus jam booking, lalu susun ulang sisa rute.
+function setBooking(name, time) {
+  const i = S.places.findIndex(p => String(p.name) === String(name));
+  if (i < 0) return;
+  const place = { ...S.places[i] };
+  if (/^\d\d:\d\d$/.test(time)) place.fix = time; else delete place.fix;
+  S.places[i] = place;
+  const { places, start } = openPlaces();
+  keepOriginal();
+  applyOpen(start, places);
+}
+function bookingField(name) {
+  const place = S.places.find(p => String(p.name) === String(name));
+  if (!place) return null;
+  const input = el('input', { type: 'time', value: place.fix || '', 'aria-label': t('booking') });
+  return el('div', { className: 'booking' }, el('b', { textContent: t('booking') }), el('small', { className: 'mut', textContent: t('bookingNote') }),
+    el('div', { className: 'search' }, input, btn(t('save2'), () => { if (input.value) { setBooking(name, input.value); if ($('d-mode').open) $('d-mode').close(); } }, { className: 'swap tint' })),
+    place.fix ? btn(t('unbook'), () => { setBooking(name, ''); if ($('d-mode').open) $('d-mode').close(); }, { className: 'swap danger' }) : null);
 }
 
 // Mode indoor/outdoor dulu: urutkan per kelompok, masing-masing mulai dari ujung kelompok sebelumnya.
@@ -137,6 +177,7 @@ function editDuration(i) {
     el('p', { className: 'duration' }, mins(step.minutes), el('small', { textContent: `${hm(step.start)} – ${hm(step.end)}` })),
     el('div', { className: 'grid', style: '--cols:4' }, ...[-15, -5, 5, 15].map(n => btn(`${n > 0 ? '+' : '−'}${Math.abs(n)}`, () => set(step.minutes + n)))),
     el('div', { className: 'grid', style: '--cols:3' }, ...[15, 30, 45, 60, 90, 120].map(n => btn(mins(n), () => set(n), { className: 'pick' + (step.minutes === n ? ' on' : '') }))),
+    bookingField(step.title) ?? '',
     btn(t('close'), () => d.close(), { className: 'pri wide' }));
   if (!d.open) d.showModal();
 }
@@ -144,7 +185,7 @@ function visitButtons(step, i) {
   if (step.kind !== 'visit') return null;
   const here = S.running && i === S.index ? null : btn(t('imHere'), () => jumpTo(i), { className: 'swap go' });
   const drop = removeButton(step);
-  const stay = !S.running || i >= S.index ? btn(t('stay'), () => editDuration(i), { className: 'swap' }) : null;
+  const stay = !S.running || i >= S.index ? btn(step.fix ? `${t('booking')} ${hm(step.fix)}` : t('stay'), () => editDuration(i), { className: 'swap' + (step.fix ? ' sel' : '') }) : null;
   return here || stay || drop ? el('div', { className: 'wrap' }, ...[here, stay, drop].filter(Boolean)) : null;
 }
 function orderBanner() {

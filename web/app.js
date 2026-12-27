@@ -9,7 +9,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
 let arranging = false, showPast = false;
 const TEXT = {
-  stay: ['Durasi', 'Duration'],
+  stay: ['Durasi', 'Duration'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
   browse: ['Populer · Indoor · Outdoor', 'Popular · Indoor · Outdoor'],
   bestAt: ['terbaik', 'best'], atEnd: ['di akhir', 'last'], imHere: ['Saya di sini', "I'm here"],
   pdf: ['Export PDF (tabel)', 'Export PDF (table)'], colTime: ['Jam', 'Time'], colPlace: ['Tempat', 'Place'], colWay: ['Cara ke sana', 'How to get there'], colDur: ['Lama', 'Stay'],
@@ -324,7 +324,7 @@ async function addLines(lines) {
 
 function move(i, d) {
   const j = i + d;
-  if (j < (S.running ? openPlaces().start : 0) || j >= S.places.length) return;
+  if (j < (S.running ? openPlaces().start : 0) || j >= S.places.length || S.places[i].fix) return;
   [S.places[i], S.places[j]] = [S.places[j], S.places[i]];
   changed();
 }
@@ -337,11 +337,11 @@ function renderList() {
     const minutes = d => { p.min = Math.max(0, p.min + d); changed(); };
     return el('div', { className: 'place' },
       el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
-        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, tx(p.name) + (p.last ? ` · ${t('atEnd')}` : ''), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '' + hoursText(p) })),
+        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, tx(p.name) + (p.fix ? ` · ${t('booking')} ${p.fix}` : p.last ? ` · ${t('atEnd')}` : ''), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '' + hoursText(p) })),
         el('span', { className: 'mut', textContent: i < fixed ? t('visitedMark') : arranging ? '' : mins(p.min) })),
       arranging && i >= fixed ? el('div', { className: 'arrows' },
-        btn('↑', () => move(i, -1), { 'aria-label': t('up'), disabled: i === fixed }),
-        btn('↓', () => move(i, 1), { 'aria-label': t('down'), disabled: i === S.places.length - 1 })) : null,
+        btn('↑', () => move(i, -1), { 'aria-label': t('up'), disabled: i === fixed || !!p.fix }),
+        btn('↓', () => move(i, 1), { 'aria-label': t('down'), disabled: i === S.places.length - 1 || !!p.fix })) : null,
       open ? el('div', { className: 'tools' },
         el('p', { style: 'margin:0 0 10px' }, el('span', { className: 'mut', textContent: whereIs(p) + ' · ' }), mapLink(p)),
         HOURS[p.name]?.tip ? el('p', { className: 'mut', textContent: tx(HOURS[p.name].tip), style: 'margin:0 0 10px' }) : null,
@@ -349,6 +349,7 @@ function renderList() {
         el('div', { className: 'two', style: 'margin:0 0 10px' }, ...['open', 'close'].map(k => el('label', { className: 'mut' }, t(k === 'open' ? 'opens' : 'closes'),
           el('input', { type: 'time', value: hoursOf(p)?.[k] || '', onchange: e => { if (e.target.value) p[k] = e.target.value; else delete p[k]; changed(); } })))),
         p.note ? el('p', { className: 'mut', textContent: tx(p.note), style: 'margin:0 0 10px' }) : null,
+        typeof bookingField === 'function' && i >= fixed ? bookingField(p.name) : null,
         el('div', { className: 'wrap' },
           btn('−15', () => minutes(-15)), btn('+15', () => minutes(15)),
           btn('↑', () => move(i, -1), { 'aria-label': t('up') }), btn('↓', () => move(i, 1), { 'aria-label': t('down') }),
@@ -591,7 +592,7 @@ $('ask').onclick = async () => {
 // Share: itinerary dikodekan ke teks (base64url), tanpa server. Penerima menghitung rute yang sama.
 function encode() {
   const c = S.city;
-  const json = JSON.stringify({ v: 2, c: c && [c.name, c.lat, c.lon, c.cc, c.tz], s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close, p.io]) });
+  const json = JSON.stringify({ v: 2, c: c && [c.name, c.lat, c.lon, c.cc, c.tz], s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close, p.io, p.fix || '']) });
   const bin = String.fromCharCode(...new TextEncoder().encode(json));
   return 'i-' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -601,7 +602,8 @@ function decode(text) {
     const m = String(text).match(/i-([A-Za-z0-9_-]{20,20000})/);
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note, addr, open, close, io]) => ({
+    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note, addr, open, close, io, fix]) => ({
+      ...(/^\d\d:\d\d$/.test(fix) && { fix }),
       ...(['in', 'out', 'mix'].includes(io) && { io }),
       ...(/^\d\d:\d\d$/.test(open) && { open }), ...(/^\d\d:\d\d$/.test(close) && { close }),
       addr: String(addr || '').slice(0, 160),
