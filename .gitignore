@@ -1,0 +1,6 @@
+.DS_Store
+*.zip
+Core/.build/
+JalanSG.xcodeproj/
+App/Info.plist
+Widget/Info.plist

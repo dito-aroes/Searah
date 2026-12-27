@@ -1,0 +1,448 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const KEY = 'jalansg-v1', MIN = 60000;
+let S = { lang: 'id', places: [], start: '09:00', prefs: { mrt: 'prefer', bus: 'ok', walk: 'ok', taxi: 'ok' }, hotel: null, fromHotel: true, toHotel: true, max: '', limit: 0, steps: [], index: 0, running: false, tab: 'plan' };
+try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+// [Indonesia, English]
+const TEXT = {
+  plan: ['Rencana', 'Plan'], go: ['Jalan', 'Go'], startAt: ['Mulai', 'Start'], transport: ['Transportasi', 'Transport'],
+  walk: ['Jalan kaki', 'Walking'], taxi: ['Taksi / Grab', 'Taxi / Grab'], fastest: ['Tercepat (umum)', 'Fastest (public)'],
+  itin: ['Itinerary (baris pertama = titik awal)', 'Itinerary (first row = starting point)'],
+  opt: ['Urutkan', 'Optimise'], make: ['Buat jadwal', 'Build schedule'],
+  addTitle: ['Tambah tempat', 'Add a place'], add: ['Tambah', 'Add'],
+  namePh: ['Nama tempat, hotel, atau stasiun', 'Place, hotel or station name'],
+  paste: ['Tempel banyak sekaligus', 'Paste a whole list'], addAll: ['Tambahkan semua', 'Add all'],
+  pastePh: ['Satu tempat per baris\nHaji Lane | 45\nHotel saya @1.2900,103.8500', 'One place per line\nHaji Lane | 45\nMy hotel @1.2900,103.8500'],
+  sugTitle: ['Saran tempat', 'Suggestions'], wishPh: ['mis. kuliner halal dekat Bugis', 'e.g. halal food near Bugis'],
+  ask: ['Tanya', 'Ask'], sample: ['Muat contoh itinerary', 'Load sample itinerary'],
+  sure: ['Ketuk lagi untuk mengganti itinerary', 'Tap again to replace your itinerary'],
+  limits: ['Waktu tempuh adalah perkiraan. Bus hanya rute langsung dan jam operasinya tidak dicek. LRT dan Sentosa Express belum masuk.',
+    'Travel times are estimates. Buses are direct routes only and operating hours are not checked. LRT and Sentosa Express are not included.'],
+  minutes: ['menit', 'minutes'], minutesAt: ['Menit di', 'Minutes at'], up: ['Naikkan', 'Move up'], down: ['Turunkan', 'Move down'], del: ['Hapus', 'Remove'],
+  empty: ['Kosong. Tambah tempat, pilih saran, atau muat contoh di bawah.', 'Empty. Add a place, pick a suggestion or load the sample below.'],
+  steps: ['langkah · selesai sekitar', 'steps · done around'], begin: ['Mulai perjalanan', 'Start trip'],
+  late: ['telat', 'late'], ontime: ['tepat waktu', 'on time'], next: ['Berikutnya', 'Next'], done: ['selesai', 'finish'],
+  advance: ['Lanjut ▸', 'Next ▸'], back: ['◂ Kembali', '◂ Back'], catchUp: ['Kejar jadwal', 'Catch up'],
+  maps: ['Buka di Google Maps ↗', 'Open in Google Maps ↗'], remaining: ['lagi', 'left'],
+  timeUp: ['Waktunya habis, ketuk Lanjut', 'Time is up, tap Next'],
+  noPlan: ['Belum ada jadwal. Isi itinerary di tab Rencana lalu ketuk Buat jadwal.', 'No schedule yet. Fill in the Plan tab, then tap Build schedule.'],
+  searching: ['Mencari', 'Searching for'], notFound: ['Tidak ketemu', 'Not found'], added: ['Ditambahkan.', 'Added.'], addOne: ['+ Tambah', '+ Add'], addedOne: ['✓ Ditambahkan', '✓ Added'],
+  finding: ['Mencari saran…', 'Finding ideas…'], noIdeas: ['Tidak ada saran yang cocok.', 'No matching suggestions.'], popular: ['tempat wisata populer', 'popular sights'],
+  busy: ['Terlalu sering, coba lagi sebentar.', 'Too many requests, try again shortly.'],
+  shareTitle: ['Bagikan', 'Share'], share: ['Bagikan itinerary', 'Share itinerary'],
+  importTitle: ['Buka kiriman teman', "Open a friend's itinerary"], open: ['Buka', 'Open'],
+  importPh: ['Tempel link atau kode di sini', 'Paste the link or code here'],
+  copiedLink: ['Link disalin. Kirim ke temanmu.', 'Link copied. Send it to your friend.'],
+  copiedCode: ['Kode disalin. Temanmu menempelnya di "Buka kiriman teman".', 'Code copied. Your friend pastes it under "Open a friend\'s itinerary".'],
+  copyManual: ['Salin teks di atas secara manual.', 'Copy the text above manually.'],
+  nothing: ['Isi itinerary dulu.', 'Add some places first.'],
+  badCode: ['Kode tidak bisa dibaca. Pastikan tersalin utuh.', 'Could not read that code. Make sure it was copied in full.'],
+  incoming: ['Itinerary kiriman', 'Shared itinerary'], places: ['tempat', 'places'],
+  accept: ['Pakai (ganti punyaku)', 'Use it (replace mine)'], ignore: ['Abaikan', 'Ignore'],
+  hotelTitle: ['Hotel / titik tetap', 'Hotel / fixed point'], hotelPh: ['Nama hotel atau @lat,lon', 'Hotel name or @lat,lon'],
+  set: ['Pasang', 'Set'], noHotel: ['Belum dipasang. Tanpa hotel, baris pertama itinerary jadi titik awal.', 'Not set. Without a hotel, the first itinerary row is the start.'],
+  removeHotel: ['Hapus hotel', 'Remove hotel'], fromHotel: ['Mulai dari hotel', 'Start from the hotel'], toHotel: ['Kembali ke hotel di akhir', 'Return to the hotel at the end'],
+  maxAt: ['Maks. pulang', 'Back by'],
+  prefTitle: ['Transportasi', 'Transport'], prefHelp: ['Pilih boleh lebih dari satu. "Utamakan" dipakai dulu; kalau tidak cocok, disarankan yang lain. "Hindari" tidak dipakai.', 'Pick as many as you like. "Prefer" is tried first; if it does not fit, another is suggested. "Avoid" is not used.'],
+  prefer: ['Utamakan', 'Prefer'], ok: ['Boleh', 'OK'], avoid: ['Hindari', 'Avoid'], mrt: ['MRT', 'MRT'], bus: ['Bus', 'Bus'],
+  clear: ['Hapus semua', 'Clear all'], sureClear: ['Yakin hapus?', 'Really clear?'],
+  dupe: ['Sudah ada', 'Already added'], wait: ['Tunggu, masih mencari', 'Please wait, still searching'],
+  over: ['Lewat batas jam pulang', 'Past your latest finish'], fit: ['Padatkan kunjungan', 'Shorten visits'],
+  dropOne: ['Kalau masih lewat, hapus satu tempat lalu buat jadwal lagi.', 'If it is still over, remove a place and rebuild.'],
+  addBtn: ['+ Tambah tempat', '+ Add a place'], close: ['Selesai', 'Done'], settings: ['Pengaturan trip', 'Trip settings'],
+  emptyTitle: ['Mau ke mana hari ini?', 'Where to today?'], emptyText: ['Tambahkan tempat, kami susun rute dan jamnya.', 'Add places and we will work out the route and times.'],
+  noHotelChip: ['Pasang hotel', 'Set hotel'], until: ['pulang', 'by'], remove: ['Hapus', 'Remove'], stop: ['Berhenti', 'Stop'], finishAt: ['Selesai sekitar', 'Done around'],
+  pin: ['📌 Kunci di akhir', '📌 Keep last'], unpin: ['Lepas kunci', 'Unpin'],
+  firstHint: ['Urutkan: baris pertama tetap jadi awal (atau hotel). Ketuk tempat untuk mengunci yang terakhir.', 'Optimise keeps the first row as start (or the hotel). Tap a place to pin it last.'],
+  direction: ['Arah', 'Direction'],
+  offline: ['Claude tidak bisa dihubungi. Pakai nama dari daftar atau tambahkan @lat,lon.', 'Cannot reach Claude. Use a name from the list or add @lat,lon.'],
+};
+// Teks data (catatan tempat, kategori) yang aslinya berbahasa Indonesia.
+const DATA_EN = {
+  'Ikonik': 'Iconic', 'Foto': 'Photo spots', 'Belanja & Jajan': 'Shopping & Snacks', 'Alam': 'Nature',
+  '41 Kreta Ayer Rd, cek jam buka': '41 Kreta Ayer Rd, check opening hours',
+  'MRT Bayfront (mulai)': 'Bayfront MRT (start)',
+};
+const li = () => S.lang === 'en' ? 1 : 0;
+const t = k => TEXT[k][li()];
+// Teks langkah berbentuk [id, en]; jadwal lama yang tersimpan berupa string biasa.
+const tx = v => Array.isArray(v) ? v[li()] : (li() && DATA_EN[v]) || v;
+const hm = d => new Date(d).toLocaleTimeString('en-GB', { timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit' });
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v);
+  e.append(...kids.filter(x => x != null));
+  return e;
+}
+const btn = (label, onclick, extra = {}) => el('button', { type: 'button', textContent: label, onclick, ...extra });
+const badge = s => el('span', { className: 'badge', textContent: s.badge, style: 'background:' + s.color });
+const msg = t => $('msg').textContent = t;
+
+// Nama yang bisa dikenali tanpa internet: saran, contoh, dan stasiun MRT.
+const known = new Map();
+for (const s of Engine.stations.values()) known.set(('MRT ' + s.name).toLowerCase(), { name: 'MRT ' + s.name, lat: s.lat, lon: s.lon, min: 0, note: '' });
+for (const p of [...CITY.sample, ...CITY.suggestions.flatMap(g => g.places)]) known.set(p.name.toLowerCase(), p);
+$('known').append(...[...known.values()].map(p => el('option', { value: p.name })));
+
+// Cocokkan ejaan yang kurang pas tanpa perlu bertanya ke Claude.
+const norm = x => String(x).toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const ALIAS = {
+  'garden by the way': 'Gardens by the Bay', 'garden by the bay': 'Gardens by the Bay', 'fort canning tunnel': 'Fort Canning Tree Tunnel',
+  'old hills police': 'Old Hill Street Police Station', 'old hill police': 'Old Hill Street Police Station',
+  'kampong glam': 'Kampong Glam (Masjid Sultan)', 'quiec by olivia': 'Queic by Olivia', 'tokyo milk cheese': 'Tokyo Milk Cheese Factory (Paragon)',
+  'beyond the vines': 'Takashimaya / Beyond The Vines', 'takashimaya': 'Takashimaya / Beyond The Vines', 'takashimay': 'Takashimaya / Beyond The Vines',
+};
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+    row = next;
+  }
+  return row[b.length];
+}
+function lookup(text) {
+  const q = norm(text);
+  if (ALIAS[q]) return known.get(ALIAS[q].toLowerCase());
+  for (const name of [q, 'mrt ' + q]) for (const p of known.values()) if (norm(p.name) === name) return p;
+  // Toleransi salah ketik kecil.
+  for (const p of known.values()) if (q.length > 5 && distance(norm(p.name), q) <= Math.floor(q.length / 7)) return p;
+  return null;
+}
+const has = p => S.places.some(x => norm(x.name) === norm(p.name));
+
+let sample = null, canSearch = false, busy = false;
+const inSG = p => p && p.lat > 1.15 && p.lat < 1.48 && p.lon > 103.6 && p.lon < 104.1;
+
+async function askClaude(prompt) {
+  return sample.json(prompt, canSearch ? { webSearch: true } : {});
+}
+const askError = e => t(e?.code === 'rate_limited' ? 'busy' : 'offline');
+
+async function resolve(text) {
+  // "nama @lat,lon" atau tautan Google Maps lengkap (mengandung @lat,lon).
+  const at = text.match(/[@=](-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+  if (at) {
+    const p = { name: text.slice(0, at.index).replace(/https?:\S*/, '').trim() || (li() ? 'Map point' : 'Titik di peta'), lat: +at[1], lon: +at[2], min: 60, note: '' };
+    return inSG(p) ? p : null;
+  }
+  const hit = lookup(text);
+  if (hit) return { ...hit };
+  if (!sample) return null;
+  const r = await askClaude(`Find this place in Singapore: ${JSON.stringify(text)}. Reply with JSON only: {"found":true|false,"name":"","lat":0,"lon":0,"note":"at most 15 words in ${li() ? 'English' : 'Indonesian'}: street or mall and opening hours"}. If you are not reasonably sure where it is, found=false.`);
+  const p = r && r.found && { name: String(r.name || text), lat: Number(r.lat), lon: Number(r.lon), min: 60, note: String(r.note || '').slice(0, 140) + (li() ? ' · check Maps' : ' · cek di Maps') };
+  return inSG(p) ? p : null;
+}
+
+function changed() { S.steps = []; S.running = false; S.index = 0; save(); render(); }
+
+// Satu pencarian saja dalam satu waktu: ketukan ulang tidak menggandakan daftar.
+function lock(on) {
+  busy = on;
+  for (const id of ['add', 'addPaste', 'setHotel', 'sample']) $(id).disabled = on;
+}
+async function addLines(lines) {
+  if (busy) { msg(t('wait')); return lines; }
+  lock(true);
+  const failed = [], dupes = [];
+  const todo = lines.map(x => x.trim()).filter(Boolean);
+  for (const [n, line] of todo.entries()) {
+    const [raw, mins] = line.split('|').map(x => x.trim());
+    const name = raw.replace(/^(\d+[.)]|[-•*])\s+/, '');
+    if (!name) continue;
+    msg(`${t('searching')} ${n + 1}/${todo.length}: ${name}…`);
+    let p = null;
+    try { p = await resolve(name); } catch (e) { msg(askError(e)); failed.push(line); continue; }
+    if (!p) { failed.push(line); continue; }
+    if (mins && !isNaN(+mins)) p.min = +mins;
+    if (has(p)) dupes.push(name); else { S.places.push(p); changed(); }
+  }
+  lock(false); render();
+  msg([failed.length ? `${t('notFound')}: ${failed.join(', ')}` : t('added'), dupes.length ? `${t('dupe')}: ${dupes.join(', ')}` : ''].filter(Boolean).join(' · '));
+  return failed;
+}
+
+function move(i, d) {
+  const j = i + d;
+  if (j < 0 || j >= S.places.length) return;
+  [S.places[i], S.places[j]] = [S.places[j], S.places[i]];
+  changed();
+}
+
+let openRow = null;
+function renderList() {
+  $('list').replaceChildren(...S.places.map((p, i) => {
+    const open = openRow === p.name;
+    const minutes = d => { p.min = Math.max(0, p.min + d); changed(); };
+    return el('div', { className: 'place' },
+      el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
+        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name', textContent: (p.last ? '📌 ' : '') + tx(p.name) }),
+        el('span', { className: 'mut', textContent: `${p.min} m` })),
+      open ? el('div', { className: 'tools' },
+        p.note ? el('p', { className: 'mut', textContent: tx(p.note), style: 'margin:0 0 10px' }) : null,
+        el('div', { className: 'wrap' },
+          btn('−15', () => minutes(-15)), btn('+15', () => minutes(15)),
+          btn('↑', () => move(i, -1), { 'aria-label': t('up') }), btn('↓', () => move(i, 1), { 'aria-label': t('down') }),
+          btn(t(p.last ? 'unpin' : 'pin'), () => { const on = !p.last; S.places.forEach(x => delete x.last); if (on) p.last = true; changed(); }),
+          btn(t('remove'), () => { S.places.splice(i, 1); changed(); }, { className: 'ghost' }))) : null);
+  }));
+  if (!S.places.length) $('list').append(el('div', { className: 'empty' }, el('b', { textContent: t('emptyTitle') }), el('span', { className: 'mut', textContent: t('emptyText') })));
+  else $('list').append(el('div', { className: 'place' }, btn(t('clear'), e => {
+    if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = t('sureClear'); return; }
+    S.places = []; changed(); msg('');
+  }, { className: 'ghost', disabled: busy })));
+  if (S.places.length > 2) $('list').append(el('p', { className: 'mut', textContent: t('firstHint') }));
+  if (S.places.length > 1) $('list').prepend(el('p', { className: 'mut', textContent: `${t('direction')}: ${Engine.areas(route()).join(' → ')}` }));
+  $('opt').disabled = S.places.length < 3;
+  $('make').disabled = route().length < 2;
+}
+
+// Rute lengkap: hotel sebagai awal dan/atau akhir.
+function route(places = S.places) {
+  const h = S.hotel && { ...S.hotel, min: 0, note: '' };
+  return [...(h && S.fromHotel ? [h] : []), ...places, ...(h && S.toHotel ? [h] : [])];
+}
+function renderSettings() {
+  const wanted = ['mrt', 'bus', 'walk', 'taxi'].filter(m => S.prefs[m] === 'prefer').map(t).join(', ');
+  const chip = text => btn(text, () => $('d-set').showModal());
+  $('chips').replaceChildren(chip(`🕘 ${S.start}${S.max ? ` – ${S.max}` : ''}`), chip(`🏨 ${S.hotel ? S.hotel.name : t('noHotelChip')}`), chip(`🚇 ${wanted || t('prefTitle')}`));
+  $('hotelName').replaceChildren(...(S.hotel
+    ? ['🏨 ' + S.hotel.name + ' ', btn(t('removeHotel'), () => { S.hotel = null; changed(); })]
+    : [t('noHotel')]));
+  $('fromHotel').checked = S.fromHotel; $('toHotel').checked = S.toHotel;
+  $('fromHotel').disabled = $('toHotel').disabled = !S.hotel;
+  $('start').value = S.start; $('max').value = S.max;
+  $('prefs').replaceChildren(...['mrt', 'bus', 'walk', 'taxi'].map(m => el('div', { className: 'pref' }, el('span', { textContent: t(m) }),
+    el('div', { className: 'seg' }, ...['prefer', 'ok', 'avoid'].map(v => btn(t(v), () => { S.prefs = { ...S.prefs, [m]: v }; changed(); },
+      { className: S.prefs[m] === v ? (v === 'avoid' ? 'no' : 'on') : '', 'aria-pressed': S.prefs[m] === v }))))));
+}
+function limitWarning(index) {
+  if (!S.limit || !S.steps.length) return null;
+  const over = Math.ceil((S.steps.at(-1).end - S.limit) / MIN);
+  if (over <= 0) return null;
+  return el('div', {}, el('p', { className: 'warn', textContent: `⚠️ ${t('over')} ${hm(S.limit)}: +${over} m` }),
+    btn(t('fit'), () => { Engine.catchUp(S.steps, index, S.limit); save(); render(); msg(''); }),
+    el('p', { className: 'mut', textContent: t('dropOne') }));
+}
+
+function renderSuggestions() {
+  $('sug').replaceChildren(...CITY.suggestions.map(g => el('div', {},
+    el('h2', { textContent: tx(g.category) }),
+    el('div', { className: 'wrap' }, ...g.places.map(p => {
+      const has = S.places.some(x => x.name === p.name);
+      return btn((has ? '✓ ' : '+ ') + p.name, () => {
+        const i = S.places.findIndex(x => x.name === p.name);
+        if (busy) return;
+        i < 0 ? S.places.push({ ...p }) : S.places.splice(i, 1);
+        changed();
+      }, { className: has ? 'on' : '' });
+    })))));
+}
+
+function liveCard() {
+  const box = $('live');
+  box.hidden = !S.steps.length;
+  if (box.hidden) return;
+  if (!S.running) {
+    box.replaceChildren(el('div', { className: 'mut', textContent: t('finishAt') }),
+      el('div', { className: 'big', textContent: hm(S.steps.at(-1).end) }),
+      limitWarning(-1) ?? '',
+      btn(t('begin'), () => { Engine.schedule(S.steps, 0, Date.now()); S.index = 0; S.running = true; save(); render(); scrollTo(0, 0); }, { className: 'pri' }));
+    return;
+  }
+  const s = S.steps[S.index], next = S.steps[S.index + 1];
+  const late = Math.round((s.end - s.planned) / MIN);
+  const travel = { taxi: 'driving', walk: 'walking' }[s.kind] || 'transit';
+  box.replaceChildren(...[
+    el('div', { className: 'row' }, badge(s), el('span', { className: 'mut grow', textContent: `${S.index + 1}/${S.steps.length}` }),
+      el('b', { textContent: hm(s.end), style: 'color:#6fd08c' })),
+    el('div', { className: 'big', textContent: tx(s.title) }),
+    el('div', { className: 'mut', textContent: tx(s.detail) }),
+    s.alt ? el('div', { className: 'warn', textContent: 'ℹ️ ' + tx(s.alt) }) : null,
+    el('div', { className: 'bar' }, el('i', { id: 'fill', style: 'background:' + s.color })),
+    el('div', { className: 'row' }, el('b', { id: 'left', className: 'grow' }),
+      el('span', { textContent: late > 1 ? `${t('late')} ${late} m` : t('ontime'), style: 'color:' + (late > 1 ? '#ffae57' : '#6fd08c') })),
+    btn(t('advance'), () => {
+      if (!next) { S.running = false; } else { Engine.schedule(S.steps, S.index + 1, Date.now()); S.index++; }
+      save(); render();
+    }, { className: 'pri' }),
+    el('div', { className: 'wrap' },
+      btn('+10 m', () => { s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
+      btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
+      late > 1 ? btn(t('catchUp'), () => { Engine.catchUp(S.steps, S.index, S.steps.at(-1).planned); save(); render(); }) : null,
+      btn(t('stop'), () => { S.running = false; save(); render(); })),
+    el('div', { className: 'next', textContent: `${t('next')}: ${next ? tx(next.title) : t('done')}` }),
+    s.dest ? el('p', { style: 'margin:8px 0 0' }, el('a', { href: `https://www.google.com/maps/dir/?api=1&destination=${s.dest.lat},${s.dest.lon}&travelmode=${travel}`, target: '_blank', rel: 'noopener', textContent: t('maps') })) : null,
+    limitWarning(S.index)].filter(Boolean));
+  tick();
+}
+
+function tick() {
+  if (!S.running || !$('left')) return;
+  const s = S.steps[S.index], left = s.end - Date.now();
+  const sec = Math.max(0, Math.round(left / 1000));
+  $('left').textContent = left > 0 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} ${t('remaining')}` : t('timeUp');
+  $('fill').style.width = Math.min(100, Math.max(0, (Date.now() - s.start) / (s.end - s.start) * 100)) + '%';
+}
+
+function render() {
+  document.documentElement.lang = S.lang;
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+  for (const e of document.querySelectorAll('[data-p]')) e.placeholder = t(e.dataset.p);
+  $('lang').textContent = li() ? 'ID' : 'EN';
+  $('lang').setAttribute('aria-label', li() ? 'Ganti ke Bahasa Indonesia' : 'Switch to English');
+  $('plan').hidden = S.tab !== 'plan';
+  $('go').hidden = S.tab !== 'go';
+  $('t-plan').className = S.tab === 'plan' ? 'on' : '';
+  $('t-go').className = S.tab === 'go' ? 'on' : '';
+  renderSettings(); renderList(); renderSuggestions(); liveCard();
+  if (typeof showIncoming === 'function' && !$('incoming').hidden) showIncoming();
+  $('steps').replaceChildren(...S.steps.map((s, i) => el('div', { className: ['step', s.kind, S.running && i < S.index ? 'done' : '', S.running && i === S.index ? 'now' : ''].join(' ') },
+    el('time', { textContent: hm(s.start) }), el('span', { className: 'dot', style: 'background:' + s.color }),
+    el('div', { className: 'body' }, el('b', { textContent: tx(s.title) }),
+      el('div', { className: 'mut', textContent: s.kind === 'visit' ? `${s.minutes} m` : `${tx(s.detail)} · ${s.minutes} m` }),
+      s.alt ? el('div', { className: 'warn', textContent: 'ℹ️ ' + tx(s.alt) }) : null))));
+  if (!S.steps.length) $('steps').append(el('div', { className: 'empty' }, el('span', { className: 'mut', textContent: t('noPlan') })));
+}
+
+$('lang').onclick = () => { S.lang = li() ? 'id' : 'en'; delete $('sample').dataset.sure; $('msg').textContent = ''; $('ideas').replaceChildren(); save(); render(); };
+$('t-plan').onclick = () => { S.tab = 'plan'; save(); render(); };
+$('t-go').onclick = () => { S.tab = 'go'; save(); render(); };
+$('start').onchange = e => { S.start = e.target.value || '09:00'; changed(); };
+$('max').onchange = e => { S.max = e.target.value; changed(); };
+$('fromHotel').onchange = e => { S.fromHotel = e.target.checked; changed(); };
+$('toHotel').onchange = e => { S.toHotel = e.target.checked; changed(); };
+$('setHotel').onclick = async () => {
+  const v = $('hotel').value.trim();
+  if (!v || busy) return;
+  lock(true); msg(`${t('searching')} ${v}…`);
+  $('hotelName').textContent = `${t('searching')} ${v}…`;
+  let p = null, error = null;
+  try { p = await resolve(v); } catch (e) { error = askError(e); }
+  lock(false);
+  if (p) { S.hotel = { name: p.name, lat: p.lat, lon: p.lon }; $('hotel').value = ''; changed(); msg(''); }
+  else { render(); $('hotelName').textContent = error || `${t('notFound')}: ${v}`; }
+};
+$('add').onclick = async () => { const v = $('name').value.trim(); if (v && !(await addLines([v])).length) $('name').value = ''; };
+$('name').onkeydown = e => { if (e.key === 'Enter') $('add').click(); };
+$('addPaste').onclick = async () => { $('paste').value = (await addLines($('paste').value.split('\n'))).join('\n'); };
+$('openAdd').onclick = () => $('d-add').showModal();
+$('openShare').onclick = () => $('d-share').showModal();
+for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.target === d || 'close' in e.target.dataset) d.close(); };
+$('opt').onclick = () => {
+  const h = S.hotel && { ...S.hotel, min: 0, note: '' };
+  const pin = S.places.find(p => p.last);
+  const list = pin ? [...S.places.filter(p => p !== pin), pin] : S.places;
+  if (h && S.fromHotel) {
+    const end = !pin && S.toHotel;
+    S.places = Engine.optimize([h, ...list, ...(end ? [h] : [])], S.prefs, !!pin || end).slice(1, end ? -1 : undefined);
+  } else if (h && S.toHotel && !pin) S.places = Engine.optimize([...list, h], S.prefs, true).slice(0, -1);
+  else S.places = Engine.optimize(list, S.prefs, !!pin);
+  changed();
+};
+$('make').onclick = () => {
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
+  const at = time => Date.parse(`${day}T${time}:00+08:00`);
+  S.steps = Engine.plan(route(), at(S.start), S.prefs);
+  // Batas sebelum jam mulai berarti lewat tengah malam.
+  S.limit = S.max ? at(S.max) + (S.max <= S.start ? 864e5 : 0) : 0;
+  S.index = 0; S.running = false; S.tab = 'go'; save(); render(); scrollTo(0, 0);
+};
+// Konfirmasi di dalam halaman (confirm() diblokir di sebagian tampilan).
+$('sample').onclick = e => {
+  if (S.places.length && !e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = t('sure'); return; }
+  delete e.target.dataset.sure; e.target.textContent = t('sample');
+  S.places = CITY.sample.map(p => ({ ...p })); changed(); $('d-add').close(); scrollTo(0, 0);
+};
+$('ask').onclick = async () => {
+  const wish = $('wish').value.trim() || t('popular');
+  $('ask').disabled = true;
+  $('ideas').replaceChildren(el('p', { className: 'mut', textContent: t('finding') }));
+  try {
+    const r = await askClaude(`Suggest up to 6 places in Singapore for this request: ${JSON.stringify(wish)}. Current itinerary: ${S.places.map(p => p.name).join(', ') || 'empty'}; prefer places near it and not already in it. Reply with JSON only: an array of {"name":"","lat":0,"lon":0,"min":60,"note":"one short ${li() ? 'English' : 'Indonesian'} sentence; say if hours or location are unsure"}.`);
+    const list = (Array.isArray(r) ? r : []).map(x => ({ name: String(x.name || ''), lat: +x.lat, lon: +x.lon, min: +x.min || 60, note: String(x.note || '') })).filter(p => p.name && inSG(p));
+    $('ideas').replaceChildren(...list.map(p => el('div', { className: 'place' }, el('b', { textContent: p.name }), el('div', { className: 'mut', textContent: p.note }),
+      btn(t('addOne'), e => { if (busy) return; if (!has(p)) { S.places.push(p); changed(); } e.target.disabled = true; e.target.textContent = t('addedOne'); }))));
+    if (!list.length) $('ideas').textContent = t('noIdeas');
+  } catch (e) { $('ideas').textContent = askError(e); }
+  $('ask').disabled = false;
+};
+
+// Share: itinerary dikodekan ke teks (base64url), tanpa server. Penerima menghitung rute yang sama.
+function encode() {
+  const json = JSON.stringify({ v: 2, s: S.start, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon], a: S.fromHotel, b: S.toHotel, p: S.places.map(p => [p.name, p.lat, p.lon, p.min, p.note]) });
+  const bin = String.fromCharCode(...new TextEncoder().encode(json));
+  return 'i-' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+// Data dari orang lain: periksa setiap field.
+function decode(text) {
+  try {
+    const m = String(text).match(/i-([A-Za-z0-9_-]{20,20000})/);
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note]) => ({
+      name: String(name).slice(0, 120), lat: Number(lat), lon: Number(lon),
+      min: Math.min(480, Math.max(0, Number(min) || 0)), note: String(note || '').slice(0, 300) }));
+    if (d.v !== 2 || !places.length || !places.every(inSG)) return null;
+    const time = v => /^\d\d:\d\d$/.test(v) ? v : '';
+    const hotel = d.h ? { name: String(d.h[0]).slice(0, 120), lat: Number(d.h[1]), lon: Number(d.h[2]) } : null;
+    if (hotel && !inSG(hotel)) return null;
+    const prefs = Object.fromEntries(['mrt', 'bus', 'walk', 'taxi'].map(m => [m, ['prefer', 'ok', 'avoid'].includes(d.f?.[m]) ? d.f[m] : 'ok']));
+    return { places, prefs, hotel, fromHotel: !!d.a, toHotel: !!d.b, start: time(d.s) || '09:00', max: time(d.x) };
+  } catch { return null; }
+}
+let pending = null;
+function showIncoming() {
+  $('incoming').hidden = !pending;
+  if (!pending) return;
+  $('incoming').replaceChildren(
+    el('b', { textContent: `${t('incoming')}: ${pending.places.length} ${t('places')}` }),
+    el('p', { className: 'mut', textContent: pending.places.map(p => tx(p.name)).join(' → ') }),
+    el('div', { className: 'wrap' },
+      btn(t('accept'), () => {
+        Object.assign(S, pending); pending = null; showIncoming(); $('make').onclick();
+      }, { className: 'pri' }),
+      btn(t('ignore'), () => { pending = null; showIncoming(); })));
+}
+function receive(text) {
+  pending = decode(text);
+  if (pending) { $('d-share').close(); S.tab = 'plan'; render(); showIncoming(); scrollTo(0, 0); }
+  return !!pending;
+}
+$('share').onclick = async () => {
+  if (!S.places.length) { $('shareMsg').textContent = t('nothing'); return; }
+  const code = encode();
+  // Di hosting sendiri bisa berupa link; di claude.ai halaman ini privat, jadi kirim kodenya.
+  const hosted = location.protocol.startsWith('http') && !window.claude;
+  const text = hosted ? `${location.origin}${location.pathname}#${code}` : code;
+  $('code').value = text; $('code').hidden = false; $('shareMsg').textContent = '';
+  if (hosted && navigator.share) {
+    try { await navigator.share({ title: 'Searah', url: text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text); $('shareMsg').textContent = t(hosted ? 'copiedLink' : 'copiedCode'); }
+  catch { $('code').select(); $('shareMsg').textContent = t('copyManual'); }
+};
+$('import').onclick = () => {
+  if (receive($('incode').value)) { $('incode').value = ''; $('shareMsg').textContent = ''; }
+  else $('shareMsg').textContent = t('badCode');
+};
+addEventListener('hashchange', () => receive(location.hash));
+
+{
+  const before = S.places.length, seen = new Set();
+  S.places = S.places.filter(p => !seen.has(norm(p.name)) && seen.add(norm(p.name)));
+  if (S.places.length !== before) { S.steps = []; S.running = false; S.index = 0; }
+  delete S.mode; save();
+}
+render();
+receive(location.hash);
+setInterval(tick, 1000);
+(async () => {
+  try {
+    sample = await window.claude?.use('sample') ?? null;
+    if (sample) { $('ai').hidden = false; canSearch = !!(await sample.limits()).webSearch; }
+  } catch { /* di luar claude.ai: fitur saran Claude disembunyikan */ }
+})();

@@ -1,0 +1,234 @@
+// Mesin rute, port dari Core/Sources/SGCore. Tanpa DOM, bisa diuji dengan node.
+(function () {
+  const C = self.CITY;
+  const stations = new Map(C.stations.map(([name, lat, lon, exits]) => [name, { name, lat, lon, exits }]));
+  const dist = (a, b) => Math.hypot((b.lon - a.lon) * 111320 * Math.cos(a.lat * Math.PI / 180), (b.lat - a.lat) * 111320);
+  const walkM = (a, b) => Math.round(dist(a, b) * 1.3 / 10) * 10;
+  const walkMin = m => Math.max(1, Math.ceil(m / 70));
+  const nearExit = (s, p) => s.exits.map(([l, lat, lon]) => [l, dist({ lat, lon }, p)]).sort((a, b) => a[1] - b[1])[0]?.[0];
+  const hop = (a, b) => Math.max(1.5, dist(stations.get(a), stations.get(b)) / 600 + 0.7);
+
+  const cache = new Map();
+  function route(from, to) {
+    const key = from + '>' + to;
+    if (cache.has(key)) return cache.get(key);
+    const open = [], best = new Map();
+    const id = s => s.st + '|' + s.v + '|' + s.d;
+    C.services.forEach((v, i) => { if (v.stops.includes(from)) { const s = { st: from, v: i, d: 0, cost: 3, prev: null }; best.set(id(s), s); open.push(s); } });
+    let end = null;
+    while (open.length) {
+      let k = 0;
+      for (let i = 1; i < open.length; i++) if (open[i].cost < open[k].cost) k = i;
+      const cur = open.splice(k, 1)[0];
+      if (best.get(id(cur)) !== cur) continue;
+      if (cur.st === to) { end = cur; break; }
+      C.services.forEach((v, s) => {
+        const i = v.stops.indexOf(cur.st);
+        if (i < 0 || (cur.d === 0 && s !== cur.v)) return;
+        for (const d of [1, -1]) {
+          let j = i + d;
+          if (v.loop) j = (j + v.stops.length) % v.stops.length;
+          if (j < 0 || j >= v.stops.length) continue;
+          const same = s === cur.v && (cur.d === 0 || d === cur.d);
+          const n = { st: v.stops[j], v: s, d, cost: cur.cost + hop(cur.st, v.stops[j]) + (same ? 0 : 5), prev: cur };
+          const old = best.get(id(n));
+          if (!old || n.cost < old.cost) { best.set(id(n), n); open.push(n); }
+        }
+      });
+    }
+    let out = null;
+    if (end) {
+      const path = [];
+      for (let p = end; p; p = p.prev) path.unshift(p);
+      const rides = [];
+      let start = 0;
+      for (let i = 1; i < path.length; i++) {
+        if (i + 1 < path.length && path[i + 1].v === path[i].v) continue;
+        const seg = path.slice(start, i + 1), v = C.services[path[i].v];
+        let minutes = 0;
+        for (let j = 1; j < seg.length; j++) minutes += hop(seg[j - 1].st, seg[j].st);
+        const a = seg[0].st, b = seg[seg.length - 1].st, d = path[i].d;
+        rides.push({ v, from: a, to: b, count: seg.length - 1, minutes, next: seg[1].st,
+          fromCode: v.codes[v.stops.indexOf(a)], toCode: v.codes[v.stops.indexOf(b)],
+          towards: v.loop ? (d > 0 ? 'Anticlockwise (loop)' : 'Clockwise (loop)') : v.stops[d > 0 ? v.stops.length - 1 : 0] });
+        start = i;
+      }
+      out = { rides, minutes: end.cost };
+    }
+    cache.set(key, out);
+    return out;
+  }
+
+  function bestMRT(a, b) {
+    const walk = walkMin(walkM(a, b));
+    const near = p => [...stations.values()].sort((x, y) => dist(x, p) - dist(y, p) || (x.name < y.name ? -1 : 1)).slice(0, 4);
+    let best = null, score = walk * 1.5;
+    for (const s of near(a)) for (const t of near(b)) {
+      if (s === t) continue;
+      const r = route(s.name, t.name);
+      if (!r) continue;
+      const foot = walkMin(walkM(a, s)) + walkMin(walkM(t, b));
+      const total = r.minutes + 3 + foot;
+      if (total + foot * 0.5 < score) { score = total + foot * 0.5; best = { kind: 'mrt', from: s, to: t, rides: r.rides, minutes: total }; }
+    }
+    return best;
+  }
+
+  const stop = code => { const s = C.busStops[code]; return s && { code, lon: s[0], lat: s[1], name: s[2] }; };
+  function directBus(a, b) {
+    const near = p => { const m = new Map(); for (const code in C.busStops) { const s = stop(code); if (dist(p, s) <= 500) m.set(code, walkM(p, s) / 70); } return m; };
+    const start = near(a), end = near(b), found = [];
+    for (const num of Object.keys(C.busServices).sort()) for (const r of C.busServices[num]) {
+      let best = null;
+      r.forEach((code, i) => {
+        if (!start.has(code)) return;
+        let meters = 0;
+        for (let j = i + 1; j < r.length; j++) {
+          const p = stop(r[j - 1]), q = stop(r[j]);
+          if (p && q) meters += dist(p, q);
+          if (!end.has(r[j])) continue;
+          const ride = meters * 1.2 / 330 + (j - i) * 0.4, total = start.get(code) + 8 + ride + end.get(r[j]);
+          if (!best || total < best.total) best = { num, from: code, to: r[j], count: j - i, ride, total, towards: stop(r[r.length - 1])?.name ?? '' };
+        }
+      });
+      if (best) found.push(best);
+    }
+    if (!found.length) return null;
+    const top = found.reduce((x, y) => y.total < x.total ? y : x);
+    return { kind: 'bus', ...top, from: stop(top.from), to: stop(top.to), minutes: top.total,
+      numbers: found.filter(f => f.from === top.from && f.to === top.to).map(f => f.num) };
+  }
+
+  // prefs: { mrt, bus, walk, taxi } bernilai 'prefer' | 'ok' | 'avoid'.
+  const MODES = ['mrt', 'bus', 'walk', 'taxi'];
+  const picks = new Map();
+  function choose(a, b, prefs) {
+    const key = [a.lat, a.lon, b.lat, b.lon, ...MODES.map(m => prefs[m])].join();
+    if (!picks.has(key)) picks.set(key, pick(a, b, prefs));
+    return picks.get(key);
+  }
+  function pick(a, b, prefs) {
+    const walk = walkMin(walkM(a, b)), onFoot = { kind: 'walk', minutes: walk };
+    // Sangat dekat: selalu jalan kaki.
+    if (walk <= 8 || (walk <= 12 && prefs.walk !== 'avoid')) return { c: onFoot };
+    const found = [];
+    if (prefs.walk !== 'avoid' && walk <= (prefs.walk === 'prefer' ? 30 : 18)) found.push({ c: onFoot, score: walk * 1.5 });
+    if (prefs.mrt !== 'avoid') { const r = bestMRT(a, b); if (r) found.push({ c: r, score: r.minutes }); }
+    if (prefs.bus !== 'avoid') { const r = directBus(a, b); if (r && r.minutes < walk * 1.3 + 5) found.push({ c: r, score: r.minutes + 3 }); }
+    // Taksi diberi penalti biaya kecuali memang dipilih.
+    if (prefs.taxi !== 'avoid') { const m = 6 + dist(a, b) * 1.35 / 400; found.push({ c: { kind: 'taxi', minutes: m }, score: m + (prefs.taxi === 'prefer' ? 0 : 20) }); }
+    const min = list => list.reduce((x, y) => y.score < x.score ? y : x);
+    const wanted = found.filter(f => prefs[f.c.kind] === 'prefer');
+    if (wanted.length) return { c: min(wanted).c };
+    const names = MODES.filter(m => prefs[m] === 'prefer').map(m => ({ mrt: ['MRT', 'MRT'], bus: ['bus', 'bus'], walk: ['jalan kaki', 'walking'], taxi: ['taksi', 'taxi'] })[m]);
+    if (found.length) return { c: min(found).c, note: names.length ? [`${names.map(n => n[0]).join('/')} tidak cocok di ruas ini`, `${names.map(n => n[1]).join('/')} does not work for this leg`] : undefined };
+    return { c: onFoot, note: ['Tidak ada pilihan lain yang tersedia', 'No other option available'] };
+  }
+
+  function travel(a, b, prefs) {
+    const { c, note } = choose(a, b, prefs);
+    const walk = (title, m, extra = ['', '']) => ({ kind: 'walk', title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '🚶', color: '#5B6B7F', minutes: walkMin(m) });
+    let out;
+    if (c.kind === 'walk') out = [walk([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(a, b))];
+    else if (c.kind === 'taxi') out = [{ kind: 'taxi', title: [`Taksi/Grab ke ${b.name}`, `Taxi/Grab to ${b.name}`], detail: ['id', 'en'].map((l, i) => `±${(dist(a, b) * 1.35 / 1000).toFixed(1)} km · ${['tarif cek di aplikasi', 'check fare in the app'][i]}`), badge: '🚕', color: '#2E7D32', minutes: Math.ceil(c.minutes) }];
+    else if (c.kind === 'bus') out = [
+      walk([`Ke halte ${c.from.name}`, `To bus stop ${c.from.name}`], walkM(a, c.from), [` · kode halte ${c.from.code}`, ` · stop code ${c.from.code}`]),
+      { kind: 'bus', title: [`Bus ${c.numbers.slice(0, 3).join('/')} → turun ${c.to.name}`, `Bus ${c.numbers.slice(0, 3).join('/')} → alight at ${c.to.name}`], detail: [`Arah ${c.towards} · ${c.count} halte · turun di ${c.to.code}`, `Towards ${c.towards} · ${c.count} stops · alight at ${c.to.code}`], badge: '🚌', color: '#00796B', minutes: Math.ceil(c.ride + 8) },
+      walk([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(c.to, b), [` dari halte ${c.to.name}`, ` from stop ${c.to.name}`])];
+    else {
+      const enter = nearExit(c.from, a), exit = nearExit(c.to, b);
+      out = [walk([`Ke MRT ${c.from.name}`, `To ${c.from.name} MRT`], walkM(a, c.from), enter ? [` · masuk Exit ${enter}`, ` · enter via Exit ${enter}`] : undefined)];
+      c.rides.forEach((r, i) => {
+        if (i) out.push({ kind: 'transfer', title: [`Transit di ${r.from}`, `Change at ${r.from}`], detail: [`Pindah ke ${r.v.lineName} Line (${r.fromCode})`, `Switch to ${r.v.lineName} Line (${r.fromCode})`], badge: r.v.line, color: r.v.color, minutes: 5 });
+        out.push({ kind: 'ride', title: [`Turun di ${r.to} (${r.toCode})`, `Alight at ${r.to} (${r.toCode})`], detail: [`${r.v.lineName} arah ${r.towards} · ${r.count} stasiun · berikutnya: ${r.next}`, `${r.v.lineName} towards ${r.towards} · ${r.count} ${r.count > 1 ? 'stops' : 'stop'} · next: ${r.next}`], badge: r.v.line, color: r.v.color, minutes: Math.ceil(r.minutes + (i ? 0 : 3)) });
+      });
+      out.push(walk(exit ? [`Keluar Exit ${exit} → ${b.name}`, `Take Exit ${exit} → ${b.name}`] : [`Keluar ke ${b.name}`, `Exit to ${b.name}`], walkM(c.to, b), [` dari MRT ${c.to.name}`, ` from ${c.to.name} MRT`]));
+    }
+    if (note) out[0].alt = note;
+    return out.map(s => ({ ...s, dest: { lat: b.lat, lon: b.lon } }));
+  }
+
+  const MIN = 60000;
+  function schedule(steps, from, at) {
+    for (let i = from, t = at; i < steps.length; i++) { steps[i].start = t; t += steps[i].minutes * MIN; steps[i].end = t; }
+  }
+  function plan(places, start, prefs) {
+    const steps = [];
+    places.forEach((p, i) => {
+      if (i) steps.push(...travel(places[i - 1], p, prefs));
+      if (p.min > 0) steps.push({ kind: 'visit', title: p.name, detail: p.note || ['Waktunya menikmati', 'Enjoy your visit'], badge: '📍', color: '#0F9D8A', minutes: p.min });
+    });
+    schedule(steps, 0, start);
+    steps.forEach(s => s.planned = s.end);
+    return steps;
+  }
+  // Pangkas kunjungan setelah `index` (paling banyak separuh) agar selesai paling lambat `target`.
+  function catchUp(steps, index, target) {
+    const from = Math.max(index, 0);
+    let late = Math.ceil((steps[steps.length - 1].end - target) / MIN);
+    const visits = steps.filter((s, i) => i > index && s.kind === 'visit');
+    const room = visits.reduce((n, s) => n + Math.floor(s.minutes / 2), 0);
+    if (late <= 0 || !room) return;
+    const ratio = Math.min(1, late / room);
+    for (const s of visits) { const cut = Math.min(late, Math.ceil(Math.floor(s.minutes / 2) * ratio)); s.minutes -= cut; late -= cut; }
+    schedule(steps, from, steps[from].start);
+  }
+  // Held-Karp: urutan dengan total biaya terkecil (dipakai sampai 12 tempat bergerak).
+  function exact(cost, n, fixedEnd) {
+    const k = (fixedEnd ? n - 1 : n) - 1; // tempat yang boleh dipindah: indeks 1..k
+    const best = Array.from({ length: 1 << k }, () => Array(k).fill(Infinity));
+    const prev = Array.from({ length: 1 << k }, () => Array(k).fill(-1));
+    for (let i = 0; i < k; i++) best[1 << i][i] = cost[0][i + 1];
+    for (let m = 1; m < 1 << k; m++) for (let i = 0; i < k; i++) {
+      if (best[m][i] === Infinity) continue;
+      for (let j = 0; j < k; j++) {
+        if (m >> j & 1) continue;
+        const v = best[m][i] + cost[i + 1][j + 1];
+        if (v < best[m | 1 << j][j]) { best[m | 1 << j][j] = v; prev[m | 1 << j][j] = i; }
+      }
+    }
+    let m = (1 << k) - 1, at = 0;
+    const tail = i => best[m][i] + (fixedEnd ? cost[i + 1][n - 1] : 0);
+    for (let i = 1; i < k; i++) if (tail(i) < tail(at)) at = i;
+    const order = fixedEnd ? [n - 1] : [];
+    while (at >= 0) { order.unshift(at + 1); const p = prev[m][at]; m ^= 1 << at; at = p; }
+    return [0, ...order];
+  }
+
+  // Titik pertama tetap; bila `fixedEnd`, titik terakhir juga tetap (pulang ke hotel).
+  function optimize(places, prefs, fixedEnd) {
+    const n = places.length, last = fixedEnd ? n - 1 : n;
+    if (last <= 2) return places;
+    const cost = places.map(() => Array(n).fill(0));
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) cost[i][j] = cost[j][i] = 15 * dist(places[i], places[j]) / 1000 + choose(places[i], places[j], prefs).c.minutes;
+    const total = o => o.slice(1).reduce((s, x, i) => s + cost[o[i]][x], 0);
+    if (last - 1 <= 12) return exact(cost, n, fixedEnd).map(i => places[i]);
+    let order = [0];
+    const left = new Set(places.map((_, i) => i).slice(1, last));
+    while (left.size) {
+      const at = order[order.length - 1];
+      const next = [...left].sort((a, b) => cost[at][a] - cost[at][b] || a - b)[0];
+      order.push(next); left.delete(next);
+    }
+    if (fixedEnd) order.push(n - 1);
+    for (let improved = true; improved;) {
+      improved = false;
+      for (let i = 1; i < last; i++) for (let j = 1; j < last; j++) {
+        if (i === j) continue;
+        const a = order.slice(), b = order.slice();
+        if (i < j) a.splice(i, j - i + 1, ...a.slice(i, j + 1).reverse());
+        b.splice(j, 0, b.splice(i, 1)[0]);
+        for (const c of [a, b]) if (total(c) < total(order) - 0.01) { order = c; improved = true; }
+      }
+    }
+    return order.map(i => places[i]);
+  }
+
+  // Nama kawasan (stasiun MRT terdekat) berurutan, untuk memperlihatkan arah rute.
+  function areas(places) {
+    const near = p => [...stations.values()].reduce((x, y) => dist(y, p) < dist(x, p) ? y : x).name;
+    return places.map(near).filter((n, i, a) => n !== a[i - 1]);
+  }
+
+  self.Engine = { areas, plan, schedule, catchUp, optimize, stations };
+})();
