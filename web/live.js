@@ -97,9 +97,16 @@ const Live = (() => {
     try {
       const res = await fetch(`${API}?${q}`, { signal: stop.signal });
       if (!res.ok) throw new Error('route ' + res.status);
-      return (await res.json()).itineraries || [];
+      const found = (await res.json()).itineraries || [];
+      // Di luar jam layanan, sumber data mengirim keberangkatan pertama besok paginya. Itu bukan pilihan.
+      const soon = found.filter(i => !(Date.parse(i.startTime) - job.at > WAIT));
+      soon.closed = !soon.length && found.some(i => i.legs?.some(l => l.mode !== 'WALK'));
+      return soon;
     } finally { clearTimeout(timer); }
   }
+  const WAIT = 45 * 60000, NO_SERVICE = ['Transum tidak beroperasi di jam ini', 'No public transport at this hour'];
+  // `okAt` = jam yang dipakai saat rute ini dicek; kalau jadwal bergeser jauh, dicek ulang.
+  const keep = (job, steps) => cache.set(job.key, steps.map(s => ({ ...s, okAt: job.at })));
   async function fetchLeg(job) {
     const { a, b, prefs, mode, at, key } = job;
     if (drives(a, b, prefs, mode)) { cache.set(key, [await driveRoute(a, b)]); return; }
@@ -110,6 +117,11 @@ const Live = (() => {
     if (!transit.length) { cache.set(key, [prefs.taxi !== 'avoid' ? taxi(a, b) : onFoot(a, b)]); return; }
     let all = await ask(job, transit);
     let best = earliest(all);
+    // Sudah lewat jam operasi: jalan kaki kalau dekat, selain itu taksi, dengan keterangan.
+    if (!best && all.closed) {
+      const fallback = walkM(a, b) / 70 <= 30 ? onFoot(a, b) : taxi(a, b);
+      return keep(job, [{ ...fallback, alt: NO_SERVICE }]);
+    }
     // Transportasi yang "diutamakan" dipakai selama tidak jauh lebih lama dan jalan kakinya masih wajar.
     const liked = !mode && ['mrt', 'bus'].filter(m => prefs[m] === 'prefer');
     if (liked && liked.length === 1) {
@@ -123,8 +135,8 @@ const Live = (() => {
     }
     const walk = walkM(a, b) / 70;
     // Kalau jenisnya dipilih sendiri, pakai itu walaupun jalan kaki lebih cepat.
-    if (best && (mode || prefs.walk === 'avoid' || best.duration / 60 < walk || walk > 45)) cache.set(key, toSteps(best, a, b, all));
-    else if (!mode && walk <= 30) cache.set(key, [onFoot(a, b)]);
+    if (best && (mode || prefs.walk === 'avoid' || best.duration / 60 < walk || walk > 45)) keep(job, toSteps(best, a, b, all));
+    else if (!mode && walk <= 30) keep(job, [onFoot(a, b)]);
     else failed.add(key);
   }
   const isBus = l => l.mode === 'BUS' || l.mode === 'COACH';
@@ -148,7 +160,7 @@ const Live = (() => {
   function travel(a, b, prefs, mode) {
     const job = want(a, b, prefs, mode), found = cache.get(job.key);
     const dest = { lat: b.lat, lon: b.lon };
-    if (found) return found.map(s => ({ ...s, dest, ...(s.dep && { req: job }) }));
+    if (found) return found.map(s => ({ ...s, dest, ...((s.dep || s.okAt) && { req: job }) }));
     // Cadangan: data bawaan Singapura.
     if (!S.city && failed.has(job.key)) return null;
     const steps = guess(job.a, job.b, prefs, mode);
@@ -172,13 +184,26 @@ const Live = (() => {
   let working = false;
   async function refine() {
     if (working || window.claude) return;
+    // Rute yang dicek untuk jam lain (terlambat, diundur, atau dimajukan) diambil ulang.
+    const checked = new Set();
+    S.steps.forEach((s, i) => {
+      if (!s.key || checked.has(s.key)) return;
+      checked.add(s.key);
+      // Ruas yang sudah lewat atau sedang dijalani tidak diganti.
+      if (S.running && i <= S.index) return;
+      if (s.job || !s.req || failed.has(s.req.key)) return;
+      if (s.okAt && Math.abs(Math.max(s.start, Date.now()) - s.okAt) <= WAIT) return;
+      cache.delete(s.req.key); s.job = { ...s.req, quiet: true };
+    });
     const jobs = new Map();
     S.steps.forEach((s, i) => { if (s.job && !(S.running && i < S.index) && !jobs.has(s.key)) jobs.set(s.key, { ...s.job, at: Math.max(s.start || Date.now(), Date.now()) }); });
     if (!jobs.size) return;
     working = true;
     let n = 0, down = false;
     for (const [legKey, job] of jobs) {
-      loading(TEXT.loadRoute[li()], ++n, jobs.size);
+      // Pengecekan ulang berjalan di belakang tanpa menutup layar.
+      n++;
+      if (!job.quiet) loading(TEXT.loadRoute[li()], n, jobs.size);
       // Jam ruas ini bisa bergeser setelah ruas sebelumnya terisi: pakai jam terbarunya.
       const now = S.steps.find(s => s.key === legKey && s.job);
       if (now) job.at = Math.max(now.start || Date.now(), Date.now());
@@ -230,9 +255,16 @@ function loading(text, n, total) {
   if (text) $('loadText').textContent = total > 1 ? `${text} ${n}/${total}` : text;
 }
 
+// MRT dan bus Singapura umumnya berhenti sekitar tengah malam sampai pukul 05.30.
+function nightWarning(s) {
+  if (s.req || (S.city && S.city.cc !== 'SG') || !['ride', 'bus', 'transfer'].includes(s.kind)) return null;
+  const clock = Engine.clockMin(s.start);
+  return clock < 330 || clock >= 1425 ? ['Di jam ini transum biasanya sudah berhenti. Cek dulu, atau pilih taksi.', 'Public transport has usually stopped by now. Check first, or take a taxi.'] : null;
+}
+
 // Baris jadwal keberangkatan untuk satu langkah naik kendaraan.
 function timetable(s, i) {
-  if (!s.req) return null;
+  if (!s.req || !['ride', 'bus'].includes(s.kind)) return null;
   // Hanya jadwal di sekitar jam langkah ini; jadwal dari rencana lama disembunyikan sampai dicek ulang.
   const next = (s.dep || []).filter(at => at >= s.start - 60000 && at <= s.start + 45 * 60000).slice(0, 4);
   return el('div', { className: 'times' }, next.length ? el('span', { textContent: `${t('times')}: ${next.map(hm).join(' · ')}` }) : s.checked ? el('span', { textContent: t('noTimes') }) : null,

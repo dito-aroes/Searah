@@ -423,7 +423,7 @@ function renderSuggestions() {
 }
 
 function warning(s) {
-  const text = s.alt || (s.kind === 'visit' && Engine.advice(s));
+  const text = s.alt || (typeof nightWarning === 'function' && nightWarning(s)) || (s.kind === 'visit' && Engine.advice(s));
   return text ? el('div', { className: 'warn', textContent: '' + tx(text) }) : null;
 }
 function liveCard() {

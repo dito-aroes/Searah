@@ -47,6 +47,7 @@ function stats() {
   const sum = (mode, key) => (S.moves || []).filter(m => m.mode === mode).reduce((n, m) => n + (m[key] || 0), 0);
   return ['walk', 'bus', 'train', 'plane', 'ferry', 'taxi', 'car'].map(mode => ({ mode, m: sum(mode, 'm'), min: sum(mode, 'min') }));
 }
+Object.assign(TEXT, { opHours: ['Jam operasional transum', 'Public transport hours'] });
 const ISO = 'AD AE AL AM AR AT AU AZ BA BD BE BG BH BN BR BY CA CH CL CN CO CY CZ DE DK DZ EE EG ES FI FR GB GE GR HK HR HU ID IE IL IN IR IS IT JO JP KE KG KH KR KW KZ LA LB LI LK LT LU LV MA MC MD ME MK MM MN MO MT MV MX MY NL NO NP NZ OM PE PH PK PL PT QA RO RS RU SA SE SG SI SK SM TH TJ TM TN TR TW UA US UZ VA VN ZA'.split(' ');
 const countries = () => [...new Set([...(S.stamps || []), ...(S.log || []).map(v => v.cc), ...(S.moves || []).map(m => m.trip && m.cc)].filter(Boolean))];
 function showBudget() {
@@ -75,11 +76,25 @@ const COUNTRY = {
   GB: ['GBP', 'G', '230 V', '999 / 112'], CH: ['CHF', 'C / J', '230 V', '112 / 117'], CZ: ['CZK', 'C / E', '230 V', '112'], PL: ['PLN', 'C / E', '230 V', '112'], HU: ['HUF', 'C / F', '230 V', '112'],
   DK: ['DKK', 'C / E / F / K', '230 V', '112'], SE: ['SEK', 'C / F', '230 V', '112'], NO: ['NOK', 'C / F', '230 V', '112 / 113'], IS: ['ISK', 'C / F', '230 V', '112'], HR: EU, TR: ['TRY', 'C / F', '230 V', '112'],
 };
+// Jam umum (perkiraan); baru diisi untuk negara yang sudah dicek.
+const HOURS_PT = {
+  SG: [['MRT', '±05:30 – 00:00'], ['LRT', '±05:30 – 00:30'], ['Bus', '±05:30 – 00:00'], [['Taksi / Grab', 'Taxi / Grab'], ['24 jam', '24 hours']]],
+};
+const HOURS_NOTE = {
+  SG: ['Perkiraan. Kereta pertama lebih siang di hari Minggu dan libur, jam terakhir beda per jalur dan arah. Bus malam NightRider sudah dihentikan sejak 2022.', 'Approximate. First trains are later on Sundays and holidays; last trains differ by line and direction. NightRider night buses ended in 2022.'],
+};
+function transitHours(cc) {
+  const rows = HOURS_PT[cc];
+  return [el('h3', { textContent: t('opHours') }),
+    ...(rows || []).map(([name, hours]) => el('div', { className: 'line' }, el('span', { textContent: tx(name) }), el('b', { textContent: tx(hours) }))),
+    el('p', { className: 'mut', textContent: tx(HOURS_NOTE[cc] || ['Berbeda per kota dan jalur. Saat menyusun rute, app mengecek jadwal di jam itu dan tidak menyarankan transum yang sudah tutup.', 'Varies by city and line. When planning, the app checks the timetable for that time and will not suggest closed services.']) })];
+}
 function showInfo() {
   const i = COUNTRY[CC()];
   sheetBox(`${t('info')}: ${regionName(CC())}`, back(),
     el('div', { className: 'line' }, el('span', { textContent: t('sos') }), ...(i?.[3] || '112').split(' / ').map(n => el('a', { className: 'call', href: `tel:${n}`, textContent: n }))),
     ...(i ? ['money', 'plug', 'volt'].map((k, n) => el('div', { className: 'line' }, el('span', { textContent: t(k) }), el('b', { textContent: i[n] }))) : []),
+    ...transitHours(CC()),
     el('p', { className: 'mut', textContent: t('entry') }));
 }
 
