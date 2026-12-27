@@ -173,6 +173,13 @@
     for (const s of visits) { const cut = Math.min(late, Math.ceil(Math.floor(s.minutes / 2) * ratio)); s.minutes -= cut; late -= cut; }
     schedule(steps, from, steps[from].start);
   }
+  // Pulang-pergi (awal = akhir) sama jauhnya ke dua arah: mulai dari sisi yang dekat titik awal.
+  function nearFirst(o, fixedEnd) {
+    const a = o[0], z = o[o.length - 1];
+    if (!fixedEnd || o.length < 4 || dist(a, z) > 50) return o;
+    return dist(a, o[1]) > dist(o[o.length - 2], z) ? [a, ...o.slice(1, -1).reverse(), z] : o;
+  }
+
   // Held-Karp: urutan dengan total biaya terkecil (dipakai sampai 12 tempat bergerak).
   function exact(cost, n, fixedEnd) {
     const k = (fixedEnd ? n - 1 : n) - 1; // tempat yang boleh dipindah: indeks 1..k
@@ -202,7 +209,7 @@
     const cost = places.map(() => Array(n).fill(0));
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) cost[i][j] = cost[j][i] = 15 * dist(places[i], places[j]) / 1000 + choose(places[i], places[j], prefs).c.minutes;
     const total = o => o.slice(1).reduce((s, x, i) => s + cost[o[i]][x], 0);
-    if (last - 1 <= 12) return exact(cost, n, fixedEnd).map(i => places[i]);
+    if (last - 1 <= 12) return nearFirst(exact(cost, n, fixedEnd).map(i => places[i]), fixedEnd);
     let order = [0];
     const left = new Set(places.map((_, i) => i).slice(1, last));
     while (left.size) {
@@ -221,7 +228,7 @@
         for (const c of [a, b]) if (total(c) < total(order) - 0.01) { order = c; improved = true; }
       }
     }
-    return order.map(i => places[i]);
+    return nearFirst(order.map(i => places[i]), fixedEnd);
   }
 
   // Nama kawasan (stasiun MRT terdekat) berurutan, untuk memperlihatkan arah rute.

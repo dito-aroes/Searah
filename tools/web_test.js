@@ -20,4 +20,7 @@ const s = Engine.plan(o, start, prefs);
 const target = s.at(-1).end - 45 * 60000;
 Engine.catchUp(s, -1, target);
 assert.strictEqual(s.at(-1).end, target);
+// Pulang-pergi: perhentian pertama harus yang lebih dekat dari titik awal dibanding perhentian terakhir.
+const gap = (a, b) => Math.hypot(a.lat - b.lat, a.lon - b.lon);
+assert(gap(hotel, o[1]) <= gap(o.at(-2), hotel));
 console.log('ok');
