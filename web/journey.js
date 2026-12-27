@@ -5,6 +5,7 @@ Object.assign(TEXT, {
   scCountry: ['Antar negara', 'Country to country'], scCity: ['Antar kota', 'City to city'], scPlace: ['Antar tempat', 'Place to place'], transport: ['Transportasi', 'Transport'],
   fromCountry: ['Negara asal', 'From country'], toCountry: ['Negara tujuan', 'To country'], cityOpt: ['Kota (boleh kosong)', 'City (optional)'], fromPlace: ['Tempat asal', 'From place'], toPlace: ['Tempat tujuan', 'To place'],
   fromCity2: ['Kota asal (kosong = kota sekarang)', 'From city (empty = current city)'], toCity2: ['Kota tujuan (kosong = sama)', 'To city (empty = same city)'], walkT2: ['Jalan kaki', 'Walking'], taxiT2: ['Taksi', 'Taxi'], notFound2: ['Tidak ketemu', 'Not found'],
+  editIt: ['Ubah', 'Edit'], saveEdit: ['Simpan perubahan', 'Save changes'], cancelIt: ['Batal', 'Cancel'], editing: ['Sedang mengubah', 'Editing'],
   history: ['Riwayat trip', 'Trip history'], around: ['keliling Bumi', 'around the Earth'], travelled: ['total perjalanan', 'travelled in total'], drag: ['Geser untuk memutar', 'Drag to spin'], carT: ['Kendaraan pribadi', 'Private vehicle'],
 });
 const fmtDate = ms => new Date(ms).toLocaleDateString(li() ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -113,6 +114,13 @@ async function findAirport(text) {
   return { ...cityFrom(hit, text), name: code || hit.name };
 }
 let flightDraft = {};
+// Isi form dari catatan yang sudah ada. Catatan lama belum menyimpan ketikan asli, jadi diambil dari judulnya.
+function editMove(move) {
+  const [from = '', to = ''] = move.trip.split(' → ');
+  flightDraft = { from, to, ...move.input, scope: move.scope || (move.mode === 'plane' ? 'country' : 'city'), mode: move.mode, airline: move.airline || '', flight: move.flight || '', date: move.date || '', time: move.time || '', edit: move };
+  showMiles();
+  document.querySelector('#d-mode .journeyForm')?.scrollIntoView({ block: 'start' });
+}
 function showMiles(note = '') {
   // Isian disimpan sementara supaya tidak hilang saat ganti jenis atau bandara tidak ketemu.
   const field = (key, type, label) => el('input', { type, placeholder: t(label), 'aria-label': t(label), value: flightDraft[key] || '', oninput: e => { flightDraft[key] = e.target.value; } });
@@ -124,7 +132,9 @@ function showMiles(note = '') {
   kind.value = mode;
   const two = (a, b) => el('div', { className: 'two' }, a, b);
   const labelled = (label, input) => el('label', {}, el('small', { textContent: t(label) }), input);
+  const editing = d.edit && (S.moves || []).includes(d.edit) ? d.edit : null;
   const form = [
+    ...(editing ? [el('p', { className: 'warn', textContent: `${t('editing')}: ${editing.trip}` })] : []),
     el('div', { className: 'seg cats' }, ...[['country', 'scCountry'], ['city', 'scCity'], ['place', 'scPlace']].map(([k, label]) => btn(t(label), () => { d.scope = k; showMiles(); }, { className: scope === k ? 'on' : '' }))),
     kind,
     ...(flying ? [two(field('airline', 'text', 'airline'), field('flight', 'text', 'flightNo'))] : []),
@@ -146,13 +156,22 @@ function showMiles(note = '') {
     if (!from || !to) return;
     loading(t('loadPlace'));
     try {
-      const a = await locate(from, fromSub, ''), b = await locate(to, toSub, fromSub);
+      const old = editing?.input || (editing && { from: editing.trip.split(' → ')[0], to: editing.trip.split(' → ')[1] });
+      const same = (key, sub) => editing && old[key] === (key === 'from' ? from : to) && (old[sub] || '') === (key === 'from' ? fromSub : toSub) && (editing.scope || scope) === scope && (editing.mode === 'plane') === flying;
+      const [names0, names1] = editing ? editing.trip.split(' → ') : [];
+      const a = same('from', 'fromSub') ? { name: names0, lat: editing.a[0], lon: editing.a[1] } : await locate(from, fromSub, '');
+      const b = same('to', 'toSub') ? { name: names1, lat: editing.b[0], lon: editing.b[1], cc: editing.cc } : await locate(to, toSub, fromSub);
       loading(null);
       if (!a || !b) return showMiles(`${t(flying ? 'noAirport' : 'notFound2')}: ${!a ? from : to}`);
       const r = x => x * Math.PI / 180, h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
       const m = Math.round(12742000 * Math.asin(Math.sqrt(h)));
-      (S.moves ||= []).push({ at: d.date ? Date.parse(`${d.date}T${d.time || '12:00'}:00`) : Date.now(), mode, scope, m, min: flying ? Math.round(30 + m / 13000) : mode === 'walk' ? Math.round(m / 75) : 0, cc: b.cc, trip: `${a.name} → ${b.name}`, a: [a.lat, a.lon], b: [b.lat, b.lon],
-        date: d.date || '', time: d.time || '', ...(flying && { airline: (d.airline || '').trim().slice(0, 40), flight: (d.flight || '').trim().toUpperCase().slice(0, 10) }) });
+      const entry = { at: d.date ? Date.parse(`${d.date}T${d.time || '12:00'}:00`) : Date.now(), mode, scope, m, min: flying ? Math.round(30 + m / 13000) : mode === 'walk' ? Math.round(m / 75) : 0, cc: b.cc, trip: `${a.name} → ${b.name}`, a: [a.lat, a.lon], b: [b.lat, b.lon],
+        date: d.date || '', time: d.time || '', ...(flying && { airline: (d.airline || '').trim().slice(0, 40), flight: (d.flight || '').trim().toUpperCase().slice(0, 10) }), input: { from, to, fromSub, toSub } };
+      if (editing) {
+        // Tanpa tanggal, waktu catatan lama dipertahankan.
+        if (!d.date) entry.at = editing.at;
+        S.moves[S.moves.indexOf(editing)] = entry;
+      } else (S.moves ||= []).push(entry);
       flightDraft = { scope, mode };
       save(); showMiles();
     } catch { loading(null); showMiles(t('netFail')); }
@@ -167,11 +186,13 @@ function showMiles(note = '') {
     el('h3', { textContent: `${t('visited')} (${log.length})` }),
     ...log.slice(0, 80).map(v => el('div', { className: 'line' }, el('span', { textContent: v.name }), el('small', { textContent: `${v.city} · ${fmtDate(v.at)}` }))),
     log.length ? null : el('p', { className: 'mut', textContent: t('noLog') }),
-    el('h3', { textContent: t('addTravel') }), ...form, note ? el('p', { className: 'warn', textContent: note }) : null, btn(t('add2'), add, { className: 'pri wide' }),
+    el('h3', { className: 'journeyForm', textContent: t('addTravel') }), ...form, note ? el('p', { className: 'warn', textContent: note }) : null, btn(t(editing ? 'saveEdit' : 'add2'), add, { className: 'pri wide' }),
+    ...(editing ? [btn(t('cancelIt'), () => { flightDraft = {}; showMiles(); }, { className: 'ghost wide' })] : []),
     ...((S.moves || []).some(m => m.trip) ? [el('h3', { textContent: t('flights') })] : []),
     ...(S.moves || []).filter(m => m.trip).sort((x, y) => y.at - x.at).map(m => el('div', { className: 'line' },
       el('span', {}, el('b', { textContent: m.trip }), el('br'), el('small', { textContent: [[m.airline, m.flight].filter(Boolean).join(' '), m.date && fmtDate(Date.parse(m.date + 'T12:00:00')), m.time, m.scope && t({ country: 'scCountry', city: 'scCity', place: 'scPlace' }[m.scope]), t(m.mode === 'walk' ? 'walkT2' : m.mode === 'taxi' ? 'taxiT2' : m.mode + 'T')].filter(Boolean).join(' · ') })),
-      el('b', { textContent: kmText(m.m) }), btn('✕', () => { S.moves.splice(S.moves.indexOf(m), 1); save(); showMiles(); }, { className: 'ghost' }))));
+      el('b', { textContent: kmText(m.m) }), btn(t('editIt'), () => editMove(m), { className: 'swap' }),
+      btn('✕', () => { S.moves.splice(S.moves.indexOf(m), 1); if (flightDraft.edit === m) flightDraft = {}; save(); showMiles(); }, { className: 'ghost' }))));
 }
 
 function showStamps() {
