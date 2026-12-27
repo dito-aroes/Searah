@@ -59,10 +59,10 @@
     return out;
   }
 
-  function bestMRT(a, b) {
+  function bestMRT(a, b, force) {
     const walk = walkMin(walkM(a, b));
     const near = p => [...stations.values()].sort((x, y) => dist(x, p) - dist(y, p) || (x.name < y.name ? -1 : 1)).slice(0, 4);
-    let best = null, score = walk * 1.5;
+    let best = null, score = force ? Infinity : walk * 1.5;
     for (const s of near(a)) for (const t of near(b)) {
       if (s === t) continue;
       const r = route(s.name, t.name);
@@ -125,8 +125,17 @@
     return { c: onFoot, note: ['Tidak ada pilihan lain yang tersedia', 'No other option available'] };
   }
 
-  function travel(a, b, prefs) {
-    const { c, note } = choose(a, b, prefs);
+  // Satu pilihan transportasi tertentu, terlepas dari preferensi; null bila tidak tersedia.
+  function option(a, b, mode) {
+    if (mode === 'walk') return { kind: 'walk', minutes: walkMin(walkM(a, b)) };
+    if (mode === 'taxi') return { kind: 'taxi', minutes: 6 + dist(a, b) * 1.35 / 400 };
+    return mode === 'mrt' ? bestMRT(a, b, true) : mode === 'bus' ? directBus(a, b) : null;
+  }
+  const legOptions = (a, b, prefs) => MODES.filter(m => option(a, b, m)).map(mode => ({ mode, steps: travel(a, b, prefs, mode) }));
+
+  function travel(a, b, prefs, mode) {
+    const forced = mode && option(a, b, mode);
+    const { c, note } = forced ? { c: forced } : choose(a, b, prefs);
     const walk = (title, m, extra = ['', '']) => ({ kind: 'walk', title, detail: [`Jalan ±${m} m${extra[0]}`, `Walk ±${m} m${extra[1]}`], badge: '🚶', color: '#5B6B7F', minutes: walkMin(m) });
     let out;
     if (c.kind === 'walk') out = [walk([`Jalan ke ${b.name}`, `Walk to ${b.name}`], walkM(a, b))];
@@ -150,34 +159,61 @@
 
   const MIN = 60000;
   function schedule(steps, from, at) {
-    for (let i = from, t = at; i < steps.length; i++) { steps[i].start = t; t += steps[i].minutes * MIN; steps[i].end = t; }
+    for (let i = from, t = at; i < steps.length; i++) {
+      // Langkah menunggu mengikuti jam buka, jadi ikut memendek atau memanjang.
+      if (steps[i].until) steps[i].minutes = Math.max(0, Math.ceil((steps[i].until - t) / MIN));
+      steps[i].start = t; t += steps[i].minutes * MIN; steps[i].end = t;
+    }
   }
   const toMin = hhmm => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3);
   const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  // `startMin` = menit sejak 00:00 waktu setempat saat `start`; dipakai untuk mengecek jam buka.
-  function plan(places, start, prefs, startMin) {
+  // Jam buka dihitung dalam waktu Singapura (UTC+8).
+  const clockMin = ms => Math.floor(ms / MIN + 480) % 1440;
+  const waitStep = (name, open, until, dest) => ({ kind: 'wait', title: [`Tunggu ${name} buka`, `Wait for ${name} to open`], detail: [`Buka ${open}`, `Opens ${open}`], badge: '⏳', color: '#8A6D1D', minutes: 0, until, dest });
+  const opensAt = (open, ms) => ms + (toMin(open) - clockMin(ms)) * MIN;
+  // Peringatan jam buka untuk satu kunjungan, dihitung dari jadwal saat ini.
+  function advice(s) {
+    const h = s.hr;
+    if (!h) return null;
+    const from = clockMin(s.start), end = from + s.minutes, mid = from + s.minutes / 2;
+    if (h.close && from >= toMin(h.close)) return [`Sudah tutup saat tiba (tutup ${h.close})`, `Closed when you arrive (closes ${h.close})`];
+    if (h.close && end > toMin(h.close)) return [`Tutup ${h.close}, sebelum kunjunganmu selesai (${hhmm(end)})`, `Closes ${h.close}, before your visit ends (${hhmm(end)})`];
+    if (h.best && (mid < toMin(h.best[0]) || mid > toMin(h.best[1]))) return [`Waktu terbaik ${h.best[0]}–${h.best[1]}`, `Best time ${h.best[0]}–${h.best[1]}`];
+    return null;
+  }
+  // `via` = pilihan transportasi per ruas, kuncinya "asal>tujuan".
+  function plan(places, start, prefs, via) {
     const steps = [];
+    let t = start;
+    const add = list => { for (const s of list) { if (s.until) s.minutes = Math.max(0, Math.ceil((s.until - t) / MIN)); t += s.minutes * MIN; steps.push(s); } };
     places.forEach((p, i) => {
-      if (i) steps.push(...travel(places[i - 1], p, prefs));
-      if (p.min <= 0) return;
-      const h = p.hr || {}, visit = { kind: 'visit', title: p.name, detail: p.note || ['Waktunya menikmati', 'Enjoy your visit'], badge: '📍', color: '#0F9D8A', minutes: p.min };
-      if (startMin != null) {
-        let now = startMin + steps.reduce((n, s) => n + s.minutes, 0);
-        if (h.open && now < toMin(h.open)) {
-          const wait = Math.ceil(toMin(h.open) - now);
-          steps.push({ kind: 'wait', title: [`Tunggu ${p.name} buka`, `Wait for ${p.name} to open`], detail: [`Buka ${h.open}`, `Opens ${h.open}`], badge: '⏳', color: '#8A6D1D', minutes: wait, dest: { lat: p.lat, lon: p.lon } });
-          now += wait;
-        }
-        const end = Math.ceil(now + p.min);
-        if (h.close && now >= toMin(h.close)) visit.alt = [`Sudah tutup saat tiba (tutup ${h.close})`, `Closed when you arrive (closes ${h.close})`];
-        else if (h.close && end > toMin(h.close)) visit.alt = [`Tutup ${h.close}, sebelum kunjunganmu selesai (${hhmm(end)})`, `Closes ${h.close}, before your visit ends (${hhmm(end)})`];
-        else if (h.best && (now + p.min / 2 < toMin(h.best[0]) || now + p.min / 2 > toMin(h.best[1]))) visit.alt = [`Waktu terbaik ${h.best[0]}–${h.best[1]}`, `Best time ${h.best[0]}–${h.best[1]}`];
+      if (i) {
+        const key = places[i - 1].name + '>' + p.name;
+        add(travel(places[i - 1], p, prefs, via?.[key]).map(s => ({ ...s, key })));
       }
-      steps.push(visit);
+      if (p.min <= 0) return;
+      const h = p.hr || undefined, dest = { lat: p.lat, lon: p.lon };
+      if (h?.open && t < opensAt(h.open, start)) add([waitStep(p.name, h.open, opensAt(h.open, start), dest)]);
+      add([{ kind: 'visit', title: p.name, detail: p.note || ['Waktunya menikmati', 'Enjoy your visit'], badge: '📍', color: '#0F9D8A', minutes: p.min, hr: h, dest }]);
     });
     schedule(steps, 0, start);
     steps.forEach(s => s.planned = s.end);
     return steps;
+  }
+  // Ganti transportasi satu ruas, lalu hitung ulang jam sesudahnya. `at` = jam mulai ruas itu.
+  function swapLeg(steps, key, legSteps, at) {
+    const from = steps.findIndex(s => s.key === key);
+    if (from < 0) return from;
+    let count = steps.filter(s => s.key === key).length;
+    if (steps[from + count]?.kind === 'wait') count++;
+    const fresh = legSteps.map(s => ({ ...s, key }));
+    const visit = steps[from + count];
+    const arrive = at + fresh.reduce((n, s) => n + s.minutes, 0) * MIN;
+    if (visit?.hr?.open && arrive < opensAt(visit.hr.open, at)) fresh.push(waitStep(visit.title, visit.hr.open, opensAt(visit.hr.open, at), visit.dest));
+    steps.splice(from, count, ...fresh);
+    schedule(steps, from, at);
+    fresh.forEach(s => s.planned = s.end);
+    return from;
   }
   // Pangkas kunjungan setelah `index` (paling banyak separuh) agar selesai paling lambat `target`.
   function catchUp(steps, index, target) {
@@ -304,5 +340,5 @@
     return places.map(near).filter((n, i, a) => n !== a[i - 1]);
   }
 
-  self.Engine = { areas, plan, schedule, catchUp, optimize, stations };
+  self.Engine = { areas, advice, legOptions, swapLeg, plan, schedule, catchUp, optimize, stations };
 })();

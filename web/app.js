@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const KEY = 'jalansg-v1', MIN = 60000;
-let S = { lang: 'id', places: [], start: '09:00', prefs: { mrt: 'prefer', bus: 'ok', walk: 'ok', taxi: 'ok' }, hotel: null, fromHotel: true, toHotel: true, max: '', limit: 0, steps: [], index: 0, running: false, tab: 'plan' };
+let S = { lang: 'id', via: {}, places: [], start: '09:00', prefs: { mrt: 'prefer', bus: 'ok', walk: 'ok', taxi: 'ok' }, hotel: null, fromHotel: true, toHotel: true, max: '', limit: 0, steps: [], index: 0, running: false, tab: 'plan' };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 // [Indonesia, English]
@@ -316,6 +316,10 @@ function renderSuggestions() {
     })))));
 }
 
+function warning(s) {
+  const text = s.alt || (s.kind === 'visit' && Engine.advice(s));
+  return text ? el('div', { className: 'warn', textContent: 'ℹ️ ' + tx(text) }) : null;
+}
 function liveCard() {
   const box = $('live');
   box.hidden = !S.steps.length;
@@ -336,7 +340,8 @@ function liveCard() {
       el('b', { textContent: hm(s.end), style: 'color:#6fd08c' })),
     el('div', { className: 'big', textContent: tx(s.title) }),
     el('div', { className: 'mut', textContent: tx(s.detail) }),
-    s.alt ? el('div', { className: 'warn', textContent: 'ℹ️ ' + tx(s.alt) }) : null,
+    warning(s),
+    typeof modeButton === 'function' ? modeButton(S.index) : null,
     el('div', { className: 'bar' }, el('i', { id: 'fill', style: 'background:' + s.color })),
     el('div', { className: 'row' }, el('b', { id: 'left', className: 'grow' }),
       el('span', { textContent: late > 1 ? `${t('late')} ${late} m` : t('ontime'), style: 'color:' + (late > 1 ? '#ffae57' : '#6fd08c') })),
@@ -380,7 +385,15 @@ function render() {
     el('time', { textContent: hm(s.start) }), el('span', { className: 'dot', style: 'background:' + s.color }),
     el('div', { className: 'body' }, el('b', { textContent: tx(s.title) }),
       el('div', { className: 'mut', textContent: s.kind === 'visit' ? `${s.minutes} m` : `${tx(s.detail)} · ${s.minutes} m` }),
-      s.alt ? el('div', { className: 'warn', textContent: 'ℹ️ ' + tx(s.alt) }) : null))));
+      warning(s),
+      typeof modeButton === 'function' && s.key && s.key !== S.steps[i - 1]?.key ? el('div', { className: 'wrap' }, mapButton(i), modeButton(i) || '') : null))));
+  // Ketuk langkah perjalanan untuk membuka rutenya.
+  if (typeof legMap === 'function') [...$('steps').children].forEach((node, i) => {
+    const href = legMap(i);
+    if (!href) return;
+    node.classList.add('tap');
+    node.onclick = e => { if (!e.target.closest('a, button')) window.open(href, '_blank', 'noopener'); };
+  });
   if (!S.steps.length) $('steps').append(el('div', { className: 'empty' }, el('span', { className: 'mut', textContent: t('noPlan') })));
 }
 
@@ -425,7 +438,7 @@ $('opt').onclick = () => {
 $('make').onclick = () => {
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
   const at = time => Date.parse(`${day}T${time}:00+08:00`);
-  S.steps = Engine.plan(route().map(withHours), at(S.start), S.prefs, minutesOf(S.start));
+  S.steps = Engine.plan(route().map(withHours), at(S.start), S.prefs, S.via);
   // Batas sebelum jam mulai berarti lewat tengah malam.
   S.limit = S.max ? at(S.max) + (S.max <= S.start ? 864e5 : 0) : 0;
   S.index = 0; S.running = false; S.tab = 'go'; save(); render(); scrollTo(0, 0);
