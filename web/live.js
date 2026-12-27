@@ -92,7 +92,7 @@ const Live = (() => {
   async function ask(job, transit) {
     const q = new URLSearchParams({ fromPlace: `${job.a.lat},${job.a.lon}`, toPlace: `${job.b.lat},${job.b.lon}`, time: new Date(job.at).toISOString(), transitModes: transit.join(','), numItineraries: '6',
       // Bawaannya hanya 15 menit, sehingga stasiun yang agak jauh dianggap tidak ada.
-      maxPreTransitTime: '1800', maxPostTransitTime: '1800' });
+      maxPreTransitTime: String(job.pre || 1800), maxPostTransitTime: '1800' });
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
     try {
       const res = await fetch(`${API}?${q}`, { signal: stop.signal });
@@ -255,8 +255,46 @@ const Live = (() => {
       .sort((a, b) => a.d - b.d).slice(0, 12);
   }
 
+  // Stasiun dan halte, untuk yang naik dari tempat lain daripada rencana.
+  const STOPS = 'https://api.transitous.org/api/v1/';
+  const tidy = name => /[a-z]/.test(name) ? name : String(name).toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+  const stopOf = s => ({ name: tidy(s.name), lat: +s.lat, lon: +s.lon, bus: !!s.modes?.length && s.modes.every(m => m === 'BUS' || m === 'COACH') });
+  // Peron yang namanya sama dijadikan satu, lalu diurutkan dari yang terdekat.
+  const nearest = (list, at) => {
+    const seen = new Set();
+    return list.sort((a, b) => km(at, a) - km(at, b)).filter(s => { const k = `${s.bus}|${s.name.toLowerCase()}`; return !seen.has(k) && seen.add(k); }).slice(0, 8);
+  };
+  async function getJson(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('stops ' + res.status);
+    return res.json();
+  }
+  async function stopsNear(at, bus) {
+    const d = 0.012, found = await getJson(`${STOPS}map/stops?min=${at.lat - d},${at.lon - d}&max=${at.lat + d},${at.lon + d}`);
+    return nearest(found.map(stopOf).filter(s => s.bus === bus), at);
+  }
+  async function findStops(text, at) {
+    const found = await getJson(`${STOPS}geocode?type=STOP&place=${at.lat},${at.lon}&text=${encodeURIComponent(text)}`);
+    return found.slice(0, 8).map(stopOf);
+  }
+  // Rute dari stasiun yang dipilih; yang benar-benar berangkat dari sana didahulukan.
+  async function fromStop(stop, dest, prefs) {
+    const a = point(stop), b = point(dest), job = { a, b, prefs: { ...prefs }, at: Date.now() };
+    let all = await ask(job, ['TRANSIT']);
+    const boards = it => { const l = it.legs?.find(x => x.mode !== 'WALK'); return l && km(a, l.from) < 0.35; };
+    // Orangnya sudah di dalam stasiun: kalau saran biasa menyuruh pindah, minta lagi tanpa jalan jauh ke stasiun lain.
+    if (!all.some(boards)) {
+      const extra = await ask({ ...job, pre: 300 }, ['TRANSIT']);
+      if (extra.some(boards)) all = extra;
+    }
+    const best = earliest(all.filter(boards)) || earliest(all);
+    const walk = walkM(a, b) / 70;
+    const steps = best && (walk > 15 || boards(best)) ? toSteps(best, a, b, all) : walk <= 30 ? [onFoot(a, b)] : null;
+    return steps && steps.map(s => ({ ...s, okAt: job.at, req: { a, b, prefs: job.prefs, key: keyOf(a, b, job.prefs) } }));
+  }
+
   function clear() { cache.clear(); failed.clear(); persist(); }
-  return { refresh, travel, options, estimate, refine, sights, nearby, food, clear, persist, retry: () => failed.clear(), cache };
+  return { stopsNear, findStops, fromStop, refresh, travel, options, estimate, refine, sights, nearby, food, clear, persist, retry: () => failed.clear(), cache };
 })();
 
 // Layar tunggu: garis rute bergerak.

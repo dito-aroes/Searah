@@ -460,6 +460,7 @@ function liveCard() {
       if (!next && typeof endTrip === 'function') endTrip();
     }, { className: 'pri' }),
     el('div', { className: 'actions' }, ...[
+      typeof stationButton === 'function' ? stationButton(S.index) : null,
       typeof modeButton === 'function' ? modeButton(S.index) : null,
       typeof editPlaces === 'function' ? btn(t('edit'), editPlaces) : null,
       typeof hereButton === 'function' ? hereButton() : null,
