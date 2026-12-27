@@ -131,6 +131,9 @@ const Live = (() => {
     let n = 0, down = false;
     for (const [legKey, job] of jobs) {
       loading(TEXT.loadRoute[li()], ++n, jobs.size);
+      // Jam ruas ini bisa bergeser setelah ruas sebelumnya terisi: pakai jam terbarunya.
+      const now = S.steps.find(s => s.key === legKey && s.job);
+      if (now) job.at = Math.max(now.start || Date.now(), Date.now());
       try { if (!down && !cache.has(job.key)) await fetchLeg(job); } catch { down = true; }
       if (down) failed.add(job.key);
       const from = S.steps.findIndex(s => s.key === legKey && s.job);
