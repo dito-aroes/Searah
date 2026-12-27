@@ -29,7 +29,7 @@ const back = () => btn(`‹ ${t('profile')}`, openProfile, { className: 'ghost' 
 function openProfile() {
   const name = el('input', { type: 'text', value: S.me || '', placeholder: t('myName'), oninput: e => { S.me = e.target.value.slice(0, 40).trim(); save(); weatherBar(); } });
   const pair = (label, options, current, set) => el('div', { className: 'pref' }, el('span', { textContent: label }), el('div', { className: 'seg' }, ...options.map(([v, text]) => btn(text, () => { set(v); save(); render(); openProfile(); }, { className: current === v ? 'on' : '' }))));
-  sheetBox(t('profile'), name,
+  sheetBox(t('profile'), name, profileExtra(),
     pair(t('units'), [['metric', t('metric')], ['imperial', t('imperial')]], S.units || 'metric', v => { S.units = v; }),
     pair(t('offline'), [[true, t('offOn')], [false, t('offOff')]], !!S.offline, setOffline),
     ...[[t('newTrip'), onboarding], [t('miles'), showMiles], [t('stamps'), showStamps], [t('budget'), showBudget], [t('info'), showInfo], [t('recap'), showRecap]].map(([label, open]) => btn(label, () => open(), { className: 'mode' })));
@@ -94,6 +94,7 @@ function showInfo() {
   sheetBox(`${t('info')}: ${regionName(CC())}`, back(),
     el('div', { className: 'line' }, el('span', { textContent: t('sos') }), ...(i?.[3] || '112').split(' / ').map(n => el('a', { className: 'call', href: `tel:${n}`, textContent: n }))),
     ...(i ? ['money', 'plug', 'volt'].map((k, n) => el('div', { className: 'line' }, el('span', { textContent: t(k) }), el('b', { textContent: i[n] }))) : []),
+    embassySection(),
     ...transitHours(CC()),
     el('p', { className: 'mut', textContent: t('entry') }));
 }

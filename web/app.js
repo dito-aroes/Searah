@@ -340,6 +340,7 @@ function move(i, d) {
 
 let openRow = null;
 function renderList() {
+  if (typeof autoFavs === 'function') autoFavs();
   const fixed = S.running && typeof openPlaces === 'function' ? openPlaces().start : 0;
   $('list').replaceChildren(...S.places.map((p, i) => {
     const open = openRow === p.name && !arranging;
@@ -358,6 +359,7 @@ function renderList() {
         el('div', { className: 'two', style: 'margin:0 0 10px' }, ...['open', 'close'].map(k => el('label', { className: 'mut' }, t(k === 'open' ? 'opens' : 'closes'),
           el('input', { type: 'time', value: hoursOf(p)?.[k] || '', onchange: e => { if (e.target.value) p[k] = e.target.value; else delete p[k]; changed(); } })))),
         p.note ? el('p', { className: 'mut', textContent: tx(p.note), style: 'margin:0 0 10px' }) : null,
+        typeof favButton === 'function' ? el('div', { className: 'wrap', style: 'margin:0 0 10px' }, favButton(p, renderList)) : null,
         typeof bookingField === 'function' && i >= fixed ? bookingField(p.name) : null,
         el('div', { className: 'wrap' },
           btn('−15', () => minutes(-15)), btn('+15', () => minutes(15)),
@@ -686,3 +688,14 @@ setInterval(tick, 1000);
     if (sample) { $('ai').hidden = false; canSearch = !!(await sample.limits()).webSearch; }
   } catch { /* di luar claude.ai: fitur saran Claude disembunyikan */ }
 })();
+
+// Keyboard iPhone menutupi lembar bawah; angkat lembarnya sebatas area yang masih terlihat.
+if (window.visualViewport) {
+  const view = window.visualViewport, root = document.documentElement.style;
+  const fit = () => {
+    const keyboard = Math.max(0, Math.round(innerHeight - view.height - view.offsetTop));
+    root.setProperty('--kb', `${keyboard > 80 ? keyboard : 0}px`);
+    root.setProperty('--vh', `${Math.round(view.height)}px`);
+  };
+  view.addEventListener('resize', fit); view.addEventListener('scroll', fit); fit();
+}

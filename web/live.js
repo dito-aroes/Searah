@@ -230,9 +230,10 @@ const Live = (() => {
   const address = tags => [[tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' '), tags['addr:city']].filter(Boolean).join(', ');
   async function sights(at) {
     const near = `(around:8000,${at.lat},${at.lon})`;
-    const found = await overpass(`nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|aquarium|theme_park)$"]["wikidata"]${near};nwr["leisure"~"^(park|garden)$"]["wikidata"]${near};nwr["historic"]["wikipedia"]${near};`);
+    const found = await overpass(`nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|aquarium|theme_park)$"]["wikidata"]${near};nwr["leisure"~"^(park|garden)$"]["wikidata"]${near};nwr["historic"]["wikipedia"]${near};nwr["shop"="mall"]["wikidata"]${near};nwr["amenity"="marketplace"]["wikidata"]${near};`);
     const seen = new Set();
     return found.sort((a, b) => Object.keys(b.tags).length - Object.keys(a.tags).length).filter(e => !seen.has(e.tags.name) && seen.add(e.tags.name)).slice(0, 40).map(e => ({
+      kinds: [e.tags.shop === 'mall' && 'shop', e.tags.amenity === 'marketplace' && 'food', /museum|gallery/.test(e.tags.tourism || '') || e.tags.historic ? 'culture' : false, e.tags.leisure && 'nature', /theme_park|zoo|aquarium/.test(e.tags.tourism || '') && 'family'].filter(Boolean),
       name: e.tags['name:en'] || e.tags.name, lat: e.lat, lon: e.lon, min: 75, note: '', addr: address(e.tags),
       io: /museum|gallery|aquarium/.test(e.tags.tourism || '') ? 'in' : /park|garden/.test(e.tags.leisure || '') || /viewpoint|zoo|theme/.test(e.tags.tourism || '') ? 'out' : 'mix',
     }));

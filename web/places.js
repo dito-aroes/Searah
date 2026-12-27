@@ -64,6 +64,7 @@ function choosePosition(place) {
   const { places } = openPlaces();
   const item = (label, k, extra = '') => btn(label, () => { $('d-mode').close(); insertPlace(place, k); }, { className: 'mode ' + extra });
   sheet(t('where'), el('p', {}, el('b', { textContent: tx(place.name) }), el('br'), el('span', { className: 'mut', textContent: hoursText(place) })),
+    el('div', { className: 'wrap', style: 'margin:0 0 10px' }, favButton(place, () => choosePosition(place))),
     item(t('posBest'), null, 'on'),
     places.length ? item(t('posNext'), 0) : null,
     ...places.slice(0, -1).map((p, i) => item(`${t('posAfter')} ${tx(p.name)}`, i + 1)),
@@ -73,11 +74,12 @@ function addPlaces() {
   const { origin, places } = openPlaces();
   const from = origin || places[0] || S.city || { lat: 1.29, lon: 103.85 };
   const match = { popular: c => c[6], in: c => c[5] === 'in', out: c => c[5] === 'out' }[category];
-  const pool = S.city ? (sightsFor[S.city.name] || []).filter((p, i) => category === 'popular' ? i < 15 : p.io === category)
-    : CATALOG.filter(match).map(([name, lat, lon]) => ({ name, lat, lon, min: 60, note: '' }));
+  // Di tab "Populer", tempat yang cocok dengan minat ikut ditampilkan dan didahulukan.
+  const pool = S.city ? (sightsFor[S.city.name] || []).filter((p, i) => category === 'popular' ? i < 15 || likesOf(p, false).length : p.io === category).map((p, i) => ({ ...p, liked: likesOf(p, i < 15) }))
+    : CATALOG.map(c => ({ c, p: { name: c[0], lat: c[1], lon: c[2], min: 60, note: '' } })).filter(({ c, p }) => match(c) || (category === 'popular' && likesOf(p, false).length)).map(({ c, p }) => ({ ...p, liked: likesOf(p, !!c[6]) }));
   if (S.city && !sightsFor[S.city.name]) loadSights();
   const list = pool.filter(p => !S.places.some(x => String(x.name) === p.name))
-    .sort((a, b) => category === 'popular' ? 0 : kmBetween(a, from) - kmBetween(b, from));
+    .sort((a, b) => b.liked.length - a.liked.length || (category === 'popular' ? 0 : kmBetween(a, from) - kmBetween(b, from)));
   // Ketikan menyaring daftar di HP; tombol Cari menambah hasil dari peta. Pengguna selalu memilih sendiri.
   const input = el('input', { type: 'search', placeholder: t('other'), value: query, autocomplete: 'off', enterKeyHint: 'search' });
   input.setAttribute('autocorrect', 'off');
@@ -94,7 +96,7 @@ function addPlaces() {
     const q = norm(input.value), seen = new Set();
     const fresh = p => { const k = `${norm(p.name)}|${p.lat.toFixed(3)}`; return !seen.has(k) && seen.add(k); };
     if (!q) {
-      box.replaceChildren(...list.map(p => row(p, `${ioText(p)} · ${hoursText(p)}`)), ...(list.length ? [] : [el('p', { className: 'mut', textContent: t('allAdded') })]));
+      box.replaceChildren(...list.map(({ liked, ...p }) => row(p, `${ioText(p)} · ${hoursText(p)}${liked.length ? ` · ${t('forYou')}` : ''}`)), ...(list.length ? [] : [el('p', { className: 'mut', textContent: t('allAdded') })]));
       return;
     }
     const near = local.filter(p => norm(p.name).includes(q)).filter(fresh).slice(0, 8);
@@ -119,7 +121,7 @@ function addPlaces() {
   input.onkeydown = e => { if (e.key === 'Enter') { input.blur(); search.click(); } };
   sheet(t('pickT'),
     el('div', { className: 'seg cats' }, ...[['popular', 'popular'], ['in', 'cIn'], ['out', 'cOut']].map(([c, k]) => btn(t(k), () => { category = c; query = ''; addPlaces(); }, { className: category === c ? 'on' : '' }))),
-    el('div', { className: 'row', style: 'margin:10px 0' }, input, search), note, box);
+    el('div', { className: 'row', style: 'margin:10px 0' }, input, search), quickRow(choosePosition), note, box);
   draw();
   if (query && autoSearch) { autoSearch = false; search.click(); }
 }
