@@ -103,7 +103,7 @@ function editPlaces() {
         lock(false);
         if (!found) { note.textContent = error || `${t('notFound')}: ${v}. ${t('notFoundHint')}`; return; }
         if (S.places.some(x => String(x.name) === String(found.name))) { note.textContent = `${t('dupe')}: ${tx(found.name)}`; return; }
-        apply(() => S.places.splice(at, 1, { ...found, min: p.min, ...(p.last && { last: true }) }));
+        apply(() => S.places.splice(at, 1, { ...found, min: p.min, ...(p.last && { last: true }), ...(p.stick && { stick: p.stick }) }));
       });
       box.append(el('div', { className: 'wrap' }, input, use), note);
       input.focus();

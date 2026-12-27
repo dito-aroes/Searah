@@ -337,6 +337,8 @@ function move(i, d) {
   const j = i + d;
   if (j < (S.running ? openPlaces().start : 0) || j >= S.places.length || S.places[i].fix) return;
   [S.places[i], S.places[j]] = [S.places[j], S.places[i]];
+  const done = S.running ? openPlaces().start : 0;
+  S.places = [...S.places.slice(0, done), ...stickPlaces(S.places.slice(done))];
   changed();
 }
 
@@ -349,7 +351,7 @@ function renderList() {
     const minutes = d => { p.min = Math.max(0, p.min + d); changed(); };
     return el('div', { className: 'place' },
       el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
-        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, tx(p.name) + (p.fix ? ` · ${t('booking')} ${p.fix}` : p.last ? ` · ${t('atEnd')}` : ''), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '' + hoursText(p) })),
+        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, tx(p.name) + (p.fix ? ` · ${t('booking')} ${p.fix}` : typeof stickText === 'function' && stickText(p) ? ` · ${stickText(p)}` : ''), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '' + hoursText(p) })),
         el('span', { className: 'mut', textContent: i < fixed ? t('visitedMark') : arranging ? '' : mins(p.min) })),
       arranging && i >= fixed ? el('div', { className: 'arrows' },
         btn('↑', () => move(i, -1), { 'aria-label': t('up'), disabled: i === fixed || !!p.fix }),
@@ -363,10 +365,10 @@ function renderList() {
         p.note ? el('p', { className: 'mut', textContent: tx(p.note), style: 'margin:0 0 10px' }) : null,
         typeof favButton === 'function' ? el('div', { className: 'wrap', style: 'margin:0 0 10px' }, favButton(p, renderList)) : null,
         typeof bookingField === 'function' && i >= fixed ? bookingField(p.name) : null,
+        typeof positionField === 'function' && i >= fixed ? positionField(p.name) : null,
         el('div', { className: 'wrap' },
           btn('−15', () => minutes(-15)), btn('+15', () => minutes(15)),
           btn('↑', () => move(i, -1), { 'aria-label': t('up') }), btn('↓', () => move(i, 1), { 'aria-label': t('down') }),
-          btn(t(p.last ? 'unpin' : 'pin'), () => { const on = !p.last; S.places.forEach(x => delete x.last); if (on) p.last = true; changed(); }),
           btn(t('remove'), () => { S.places.splice(i, 1); changed(); }, { className: 'danger' }))) : null);
   }));
   if (!S.places.length) $('list').append(el('div', { className: 'empty' }, el('b', { textContent: t('emptyTitle') }), el('span', { className: 'mut', textContent: t('emptyText') })));
@@ -628,7 +630,7 @@ function encode(rest = false) {
   const c = S.city;
   // Sisa perjalanan dimulai dari jam sekarang dan tidak lagi berangkat dari hotel.
   const from = rest && S.steps.length ? hm(S.running ? Date.now() : Math.max(Date.now(), S.steps[restStart()]?.start || 0)) : S.start;
-  const json = JSON.stringify({ v: 2, c: c && [c.name, c.lat, c.lon, c.cc, c.tz], s: from, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: rest && restStart() > 0 ? false : S.fromHotel, b: S.toHotel, p: sharedPlaces(rest).map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close, p.io, p.fix || '']) });
+  const json = JSON.stringify({ v: 2, c: c && [c.name, c.lat, c.lon, c.cc, c.tz], s: from, x: S.max, f: S.prefs, h: S.hotel && [S.hotel.name, S.hotel.lat, S.hotel.lon, S.hotel.addr], a: rest && restStart() > 0 ? false : S.fromHotel, b: S.toHotel, p: sharedPlaces(rest).map(p => [p.name, p.lat, p.lon, p.min, p.note, p.addr, p.open, p.close, p.io, p.fix || '', p.last ? 'end' : p.stick ? `${p.stick.type}:${p.stick.name}` : '']) });
   const bin = String.fromCharCode(...new TextEncoder().encode(json));
   return 'i-' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -638,7 +640,9 @@ function decode(text) {
     const m = String(text).match(/i-([A-Za-z0-9_-]{20,20000})/);
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note, addr, open, close, io, fix]) => ({
+    const places = d.p.slice(0, 40).map(([name, lat, lon, min, note, addr, open, close, io, fix, pos]) => ({
+      ...(pos === 'end' && { last: true }),
+      ...(/^(after|before):./.test(pos) && { stick: { type: pos.split(':')[0], name: pos.slice(pos.indexOf(':') + 1).slice(0, 120) } }),
       ...(/^\d\d:\d\d$/.test(fix) && { fix }),
       ...(['in', 'out', 'mix'].includes(io) && { io }),
       ...(/^\d\d:\d\d$/.test(open) && { open }), ...(/^\d\d:\d\d$/.test(close) && { close }),

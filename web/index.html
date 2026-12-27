@@ -65,6 +65,7 @@ a{color:var(--brand)}
 #top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px}
 #top header{margin-bottom:10px}
 .past{width:100%;margin:0 0 12px}
+.booking select.stick{width:100%;font-size:16px;background:var(--soft);border:0;border-radius:12px;padding:11px 13px;color:inherit;margin-top:6px}
 #d-mode .mode small.been{color:#ffae57}
 .actions .wide{grid-column:1/-1}
 #d-mode.typing{position:fixed;top:var(--vt,0px);bottom:auto;margin:0 auto;height:var(--vh,100dvh);max-height:var(--vh,100dvh);border-radius:0;padding-top:calc(10px + env(safe-area-inset-top))}
@@ -163,7 +164,8 @@ button.rain{background:#3b82f62b;color:#4f94f7}
 .arrows{display:flex;gap:8px;justify-content:flex-end;padding:0 0 10px}.arrows button{min-width:56px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 0}
 .actions>button{width:100%;margin:0;padding:11px 8px;min-height:46px;font-size:14px;line-height:1.25}
-.actions>button:last-child:nth-child(odd){grid-column:1/-1}
+/* Tombol terakhir yang sendirian dibuat selebar penuh; tombol .wide di awal menggeser hitungan ganjil-genap. */
+.actions:not(:has(>.wide))>button:last-child:nth-child(odd),.actions:has(>.wide)>button:last-child:nth-child(even){grid-column:1/-1}
 .actions>button.sel{outline:2px solid var(--brand);outline-offset:-2px}
 .step .wrap{gap:8px;margin-top:6px;align-items:center}
 .step .swap{margin:0}
@@ -292,26 +294,26 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=35"></script>
-<script src="hours.js?v=35"></script>
-<script src="engine.js?v=35"></script>
-<script src="app.js?v=35"></script>
-<script src="modes.js?v=35"></script>
-<script src="notify.js?v=35"></script>
-<script src="gps.js?v=35"></script>
-<script src="weather.js?v=35"></script>
-<script src="here.js?v=35"></script>
-<script src="order.js?v=35"></script>
-<script src="export.js?v=35"></script>
-<script src="places.js?v=35"></script>
-<script src="live.js?v=35"></script>
-<script src="station.js?v=35"></script>
-<script src="trip.js?v=35"></script>
-<script src="profile.js?v=35"></script>
-<script src="journey.js?v=35"></script>
-<script src="more.js?v=35"></script>
-<script src="ride.js?v=35"></script>
-<script src="update.js?v=35"></script>
+<script src="data.js?v=36"></script>
+<script src="hours.js?v=36"></script>
+<script src="engine.js?v=36"></script>
+<script src="app.js?v=36"></script>
+<script src="modes.js?v=36"></script>
+<script src="notify.js?v=36"></script>
+<script src="gps.js?v=36"></script>
+<script src="weather.js?v=36"></script>
+<script src="here.js?v=36"></script>
+<script src="order.js?v=36"></script>
+<script src="export.js?v=36"></script>
+<script src="places.js?v=36"></script>
+<script src="live.js?v=36"></script>
+<script src="station.js?v=36"></script>
+<script src="trip.js?v=36"></script>
+<script src="profile.js?v=36"></script>
+<script src="journey.js?v=36"></script>
+<script src="more.js?v=36"></script>
+<script src="ride.js?v=36"></script>
+<script src="update.js?v=36"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>

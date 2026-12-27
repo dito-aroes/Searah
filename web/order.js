@@ -23,10 +23,59 @@ function bestOrder(from) {
   return { list: placeFixed(list, origin), origin, end, start };
 }
 
+// Posisi tetap: tempat menempel sesudah/sebelum tempat lain, atau paling akhir, apa pun urutannya.
+Object.assign(TEXT, {
+  stickT: ['Posisi tetap', 'Fixed position'], stickFree: ['Bebas (ikut rute)', 'Flexible (follows the route)'], stickHome: ['Sebelum pulang ke hotel', 'Before going back to the hotel'],
+  stickEnd: ['Paling akhir', 'At the end'], stickAfter: ['Setelah', 'After'], stickBefore: ['Sebelum', 'Before'],
+});
+const endLabel = () => t(S.hotel && S.toHotel ? 'stickHome' : 'stickEnd');
+const stickText = p => p.last ? endLabel() : p.stick ? `${t(p.stick.type === 'after' ? 'stickAfter' : 'stickBefore')} ${tx(p.stick.name)}` : '';
+function stickPlaces(list) {
+  let out = [...list];
+  const end = out.find(p => p.last);
+  if (end) out = [...out.filter(p => p !== end), end];
+  // Dua putaran cukup untuk rantai pendek (A setelah B, B setelah C).
+  for (let pass = 0; pass < 2; pass++) for (const p of out.filter(x => x.stick && !x.fix)) {
+    const { type, name } = p.stick, rest = out.filter(x => x !== p), k = rest.findIndex(x => String(x.name) === name);
+    if (k >= 0) rest.splice(type === 'after' ? k + 1 : k, 0, p);
+    // Patokannya sudah dikunjungi: "setelah" berarti berikutnya.
+    else if (type === 'after' && S.places.some(x => String(x.name) === name)) rest.unshift(p);
+    else continue;
+    out = rest;
+  }
+  return out;
+}
+// value: '' | 'end' | 'after:Nama' | 'before:Nama'
+function setStick(name, value) {
+  const i = S.places.findIndex(p => String(p.name) === String(name));
+  if (i < 0) return;
+  const { stick, last, ...place } = S.places[i];
+  const at = value.indexOf(':');
+  if (value === 'end') { S.places = S.places.map(({ last: _, ...p }) => p); place.last = true; }
+  else if (at > 0) place.stick = { type: value.slice(0, at), name: value.slice(at + 1) };
+  S.places[i] = place;
+  // Dua tempat tidak boleh saling menunggu.
+  if (place.stick) S.places = S.places.map(p => p.name === place.stick.name && p.stick?.name === place.name ? (({ stick: _, ...x }) => x)(p) : p);
+  const { places, start } = openPlaces();
+  keepOriginal();
+  applyOpen(start, places);
+}
+function positionField(name) {
+  const place = S.places.find(p => String(p.name) === String(name));
+  if (!place || place.fix) return null;
+  const others = openPlaces().places.concat(S.places.slice(0, openPlaces().start)).filter(p => p !== place);
+  const now = place.last ? 'end' : place.stick ? `${place.stick.type}:${place.stick.name}` : '';
+  const options = [['', t('stickFree')], ['end', endLabel()],
+    ...['after', 'before'].flatMap(type => others.map(p => [`${type}:${p.name}`, `${t(type === 'after' ? 'stickAfter' : 'stickBefore')} ${tx(p.name)}`]))];
+  const select = el('select', { 'aria-label': t('stickT'), className: 'stick', onchange: e => { setStick(name, e.target.value); if ($('d-mode').open) $('d-mode').close(); } },
+    ...options.map(([value, textContent]) => el('option', { value, textContent, selected: value === now })));
+  return el('div', { className: 'booking' }, el('b', { textContent: t('stickT') }), select);
+}
+
 // Tempat ber-jam booking disisipkan di posisi paling akhir yang masih keburu; yang lain mengelilinginya.
 function placeFixed(list, origin) {
   const booked = list.filter(p => p.fix).sort((a, b) => a.fix.localeCompare(b.fix));
-  if (!booked.length) return list;
+  if (!booked.length) return stickPlaces(list);
   const now = S.running ? S.steps[S.index] : null;
   const from = now ? Math.max(Date.now(), now.kind === 'visit' ? now.end : 0) : atTime(S.start);
   const lead = origin ? [{ ...withHours(origin), min: 0 }] : [];
@@ -34,7 +83,7 @@ function placeFixed(list, origin) {
     const steps = Engine.plan([...lead, ...order.map(withHours)], from, S.prefs, S.via);
     return steps.every(s => !s.fix || s.start <= s.fix + MIN);
   };
-  let result = list.filter(p => !p.fix);
+  let result = stickPlaces(list).filter(p => !p.fix);
   for (const place of booked) {
     let k = result.length;
     while (k > 0 && !onTime([...result.slice(0, k), place, ...result.slice(k)])) k--;
@@ -103,7 +152,7 @@ let checkKey = '', check = null;
 function orderCheck() {
   const open = openPlaces();
   if (open.places.length < 3) return null;
-  const key = JSON.stringify([open.places.map(p => [p.name, p.min, p.open, p.close, p.last]), open.origin?.name, S.prefs, S.order, S.start, S.toHotel, S.fromHotel, S.hotel?.name, S.via]);
+  const key = JSON.stringify([open.places.map(p => [p.name, p.min, p.open, p.close, p.last, p.stick]), open.origin?.name, S.prefs, S.order, S.start, S.toHotel, S.fromHotel, S.hotel?.name, S.via]);
   if (key !== checkKey) {
     checkKey = key;
     const best = bestOrder(), a = measure(open.places, best.origin, best.end), b = measure(best.list, best.origin, best.end);
@@ -178,6 +227,7 @@ function editDuration(i) {
     el('div', { className: 'grid', style: '--cols:4' }, ...[-15, -5, 5, 15].map(n => btn(`${n > 0 ? '+' : '−'}${Math.abs(n)}`, () => set(step.minutes + n)))),
     el('div', { className: 'grid', style: '--cols:3' }, ...[15, 30, 45, 60, 90, 120].map(n => btn(mins(n), () => set(n), { className: 'pick' + (step.minutes === n ? ' on' : '') }))),
     bookingField(step.title) ?? '',
+    positionField(step.title) ?? '',
     btn(t('close'), () => d.close(), { className: 'pri wide' }));
   if (!d.open) d.showModal();
 }
