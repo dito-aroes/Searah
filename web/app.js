@@ -9,7 +9,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
 let arranging = false, showPast = false;
 const TEXT = {
-  stay: ['Durasi', 'Duration'], byClock: ['Atur berdasarkan jam', 'Set by time'], byClockOpt: ['Atur jam (opsional)', 'Set a time (optional)'], spanFrom: ['Dari jam', 'From'], spanTo: ['Sampai jam', 'To'], spanBad: ['Jam selesai harus setelah jam mulai, paling lama 12 jam', 'The end must be after the start, 12 hours at most'], favTitle: ['Favorit', 'Favourites'], noFavs: ['Belum ada. Tambahkan dari detail tempat di daftar rencana.', 'None yet. Add one from a place’s details in your plan.'], typeStay: ['Atau ketik sendiri (menit)', 'Or type it (minutes)'], useStay: ['Pakai', 'Set'], addedList: ['Sudah ditambahkan', 'Added so far'], planTrip: ['Rencanakan trip (bisa beberapa hari)', 'Plan a trip (one or more days)'], shareAll: ['Semua', 'Everything'], shareRest: ['Dari sekarang', 'From now on'], shareNone: ['Tidak ada tempat tersisa untuk dibagikan.', 'There are no places left to share.'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
+  moreActs: ['Lainnya', 'More'], fewer: ['Tutup', 'Close'], stay: ['Durasi', 'Duration'], byClock: ['Atur berdasarkan jam', 'Set by time'], byClockOpt: ['Atur jam (opsional)', 'Set a time (optional)'], spanFrom: ['Dari jam', 'From'], spanTo: ['Sampai jam', 'To'], spanBad: ['Jam selesai harus setelah jam mulai, paling lama 12 jam', 'The end must be after the start, 12 hours at most'], favTitle: ['Favorit', 'Favourites'], noFavs: ['Belum ada. Tambahkan dari detail tempat di daftar rencana.', 'None yet. Add one from a place’s details in your plan.'], typeStay: ['Atau ketik sendiri (menit)', 'Or type it (minutes)'], useStay: ['Pakai', 'Set'], addedList: ['Sudah ditambahkan', 'Added so far'], planTrip: ['Rencanakan trip (bisa beberapa hari)', 'Plan a trip (one or more days)'], shareAll: ['Semua', 'Everything'], shareRest: ['Dari sekarang', 'From now on'], shareNone: ['Tidak ada tempat tersisa untuk dibagikan.', 'There are no places left to share.'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
   browse: ['Populer · Indoor · Outdoor', 'Popular · Indoor · Outdoor'],
   bestAt: ['terbaik', 'best'], atEnd: ['di akhir', 'last'], imHere: ['Saya di sini', "I'm here"],
   pdf: ['Export PDF (tabel)', 'Export PDF (table)'], colTime: ['Jam', 'Time'], colPlace: ['Tempat', 'Place'], colWay: ['Cara ke sana', 'How to get there'], colDur: ['Lama', 'Stay'],
@@ -509,6 +509,8 @@ function warning(s) {
   const text = s.alt || (typeof nightWarning === 'function' && nightWarning(s)) || (s.kind === 'visit' && Engine.advice(s));
   return text ? el('div', { className: 'warn', textContent: '' + tx(text) }) : null;
 }
+// Tombol jarang dipakai disembunyikan di balik "Lainnya"; tertutup lagi begitu pindah langkah.
+let moreAt = -1;
 function liveCard() {
   const box = $('live');
   const over = typeof showFinished === 'function' && showFinished();
@@ -542,16 +544,18 @@ function liveCard() {
       Engine.schedule(S.steps, S.index + 1, Date.now()); S.index++;
       save(); render();
     }, { className: 'pri' }),
-    el('div', { className: 'actions' }, ...[
+    el('div', { className: 'quickrow' }, ...[
+      // Saat berkunjung bisa dikurangi atau ditambah; sisa 10 menit atau kurang tidak bisa dipotong lagi.
+      s.kind === 'visit' ? btn(`−${mins(10)}`, () => setDuration(S.index, s.minutes - 10), { id: 'less', disabled: s.end - Date.now() <= 10 * MIN }) : null,
+      s.kind === 'visit' ? btn(`+${mins(10)}`, () => setDuration(S.index, s.minutes + 10)) : typeof modeButton === 'function' ? modeButton(S.index) : null,
+      btn(t(moreAt === S.index ? 'fewer' : 'moreActs'), () => { moreAt = moreAt === S.index ? -1 : S.index; liveCard(); }, { id: 'more', ariaExpanded: String(moreAt === S.index) })].filter(Boolean)),
+    moreAt !== S.index ? null : el('div', { className: 'actions' }, ...[
       typeof stationButton === 'function' ? stationButton(S.index) : null,
-      typeof modeButton === 'function' ? modeButton(S.index) : null,
+      s.kind === 'visit' && typeof modeButton === 'function' ? modeButton(S.index) : null,
       typeof editPlaces === 'function' ? btn(t('edit'), editPlaces) : null,
       typeof hereButton === 'function' ? hereButton() : null,
       typeof gpsBox === 'function' ? gpsBox() : null,
-      // Saat berkunjung bisa dikurangi atau ditambah; di perjalanan hanya ditambah.
-      // Sisa waktu 10 menit atau kurang: tidak bisa dipotong lagi, pakai tombol berangkat.
-      s.kind === 'visit' ? btn(`−${mins(10)}`, () => setDuration(S.index, s.minutes - 10), { id: 'less', disabled: s.end - Date.now() <= 10 * MIN }) : null,
-      btn(`+${mins(10)}`, () => { if (s.kind === 'visit') return setDuration(S.index, s.minutes + 10); s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
+      s.kind === 'visit' ? null : btn(`+${mins(10)}`, () => { s.minutes += 10; Engine.schedule(S.steps, S.index, s.start); save(); render(); }),
       btn(t('back'), () => { S.index--; save(); render(); }, { disabled: !S.index }),
       late > 1 ? btn(t('catchUp'), () => { Engine.catchUp(S.steps, S.index, S.steps.at(-1).planned); save(); render(); }) : null,
       btn(t('stop'), () => askFinish(), { className: 'danger' })].filter(Boolean)),
