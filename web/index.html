@@ -65,6 +65,8 @@ a{color:var(--brand)}
 #top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px}
 #top header{margin-bottom:10px}
 .past{width:100%;margin:0 0 12px}
+.fcline:empty{display:none}.fcline{margin:8px 0}.fcline .row{gap:8px;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;font-size:14px}.fcline .row>span{flex:1;min-width:0}.fcline .row svg{flex:none;margin:1px 0 0}.fcline small{display:block;margin-top:2px}
+#daytabs small.fc{display:flex;gap:4px;justify-content:center;align-items:center;white-space:nowrap}#daytabs small.fc svg{width:13px;height:13px;margin:0;flex:none}
 #d-mode .daytimes{margin:10px 0;grid-template-columns:1fr 1fr}.daytimes label{flex:1;min-width:0}.daytimes small{display:block;color:var(--mut)}.daytimes input{width:100%;box-sizing:border-box}
 .latecard{border:1px solid #f2bd3d}.latecard>b{color:#f2bd3d}.latecard p{margin:6px 0 0}
 .stayrow{display:flex;gap:8px;align-items:flex-end;margin:6px 0 10px}.stayrow label{flex:1;min-width:0}.stayrow small{display:block;color:var(--mut)}.stayrow input{width:100%;box-sizing:border-box;font-size:16px;background:var(--soft);border:0;border-radius:12px;padding:11px 13px;color:inherit;margin-top:4px}.stayrow button{flex:none;min-height:44px}
@@ -319,28 +321,28 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=45"></script>
-<script src="hours.js?v=45"></script>
-<script src="engine.js?v=45"></script>
-<script src="app.js?v=45"></script>
-<script src="modes.js?v=45"></script>
-<script src="notify.js?v=45"></script>
-<script src="gps.js?v=45"></script>
-<script src="weather.js?v=45"></script>
-<script src="here.js?v=45"></script>
-<script src="order.js?v=45"></script>
-<script src="export.js?v=45"></script>
-<script src="places.js?v=45"></script>
-<script src="live.js?v=45"></script>
-<script src="station.js?v=45"></script>
-<script src="trip.js?v=45"></script>
-<script src="profile.js?v=45"></script>
-<script src="journey.js?v=45"></script>
-<script src="more.js?v=45"></script>
-<script src="ride.js?v=45"></script>
-<script src="finish.js?v=45"></script>
-<script src="late.js?v=45"></script>
-<script src="update.js?v=45"></script>
+<script src="data.js?v=46"></script>
+<script src="hours.js?v=46"></script>
+<script src="engine.js?v=46"></script>
+<script src="app.js?v=46"></script>
+<script src="modes.js?v=46"></script>
+<script src="notify.js?v=46"></script>
+<script src="gps.js?v=46"></script>
+<script src="weather.js?v=46"></script>
+<script src="here.js?v=46"></script>
+<script src="order.js?v=46"></script>
+<script src="export.js?v=46"></script>
+<script src="places.js?v=46"></script>
+<script src="live.js?v=46"></script>
+<script src="station.js?v=46"></script>
+<script src="trip.js?v=46"></script>
+<script src="profile.js?v=46"></script>
+<script src="journey.js?v=46"></script>
+<script src="more.js?v=46"></script>
+<script src="ride.js?v=46"></script>
+<script src="finish.js?v=46"></script>
+<script src="late.js?v=46"></script>
+<script src="update.js?v=46"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>

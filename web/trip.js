@@ -109,7 +109,7 @@ function drawSetup(note = '') {
   input.onkeydown = e => { if (e.key === 'Enter') search(); };
   const ends = el('p', { className: 'mut' });
   const showEnd = () => { ends.textContent = setup.date ? `${t('endsOn')} ${fmtDate(Date.parse(setup.date + 'T12:00:00Z') + (setup.days - 1) * 864e5)}` : ''; };
-  const date = el('input', { type: 'date', value: setup.date, onchange: e => { setup.date = e.target.value; showEnd(); } });
+  const date = el('input', { type: 'date', value: setup.date, onchange: e => { setup.date = e.target.value; showEnd(); const line = $('d-mode').querySelector('.fcline'); if (line && setup.date) line.replaceWith(forecastLine(addDays(setup.date, setup.sel), setup.city || fcPlace())); } });
   showEnd();
   // Cara mengisi dan jam tiap hari.
   setup.sel = Math.min(setup.sel, setup.days - 1);
@@ -131,6 +131,7 @@ function drawSetup(note = '') {
     group(t('howLong'), el('div', { className: 'pair' }, el('div', { className: 'stepper' }, btn('−', () => step(-1)), el('b', { textContent: setup.days }), btn('+', () => step(1))), el('label', {}, el('small', { textContent: t('startDate') }), date)), ends),
     group(t('autoFill'),
       setup.days > 1 ? grid(Math.min(setup.days, 4), Array.from({ length: setup.days }, (_, i) => [i, `${t('day')} ${i + 1}`]), i => setup.sel === i, i => { setup.sel = i; }) : null,
+      setup.date ? forecastLine(addDays(setup.date, setup.sel), setup.city || fcPlace()) : null,
       el('div', { className: 'pair daytimes' }, ...[['start', 'dayStart'], ['end', 'dayEnd']].map(([k, label]) => el('label', {}, el('small', { textContent: t(label) }),
         el('input', { type: 'time', value: plan[k], onchange: e => { plan[k] = e.target.value; setup.armed = false; } })))),
       grid(2, [[true, t('fillAuto')], [false, t('fillOwn')]], v => plan.auto === v, v => { plan.auto = v; setup.armed = false; }),
@@ -262,6 +263,9 @@ function dayBar() {
   tabs.replaceChildren(...(n > 1 ? Array.from({ length: n }, (_, i) => {
     const b = btn(`${t('day')} ${i + 1}`, () => openDay(i), { className: i === S.trip.day ? 'on' : '' });
     if (S.trip.date) b.append(el('small', { textContent: date(i) }));
+    // Prakiraan singkat di tiap tab; digambar ulang begitu datanya sampai.
+    const day = S.trip.date && forecast(fcPlace(), render).days?.[addDays(S.trip.date, i)];
+    if (day) b.append(el('small', { className: 'fc' }, icon(fcSky(day.code)[0]), `${day.max}° · ${day.rain ?? 0}%`));
     return b;
   }) : []));
   tabs.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
