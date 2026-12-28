@@ -92,7 +92,7 @@ a{color:var(--brand)}
 #d-mode .mode small.been{color:#ffae57}
 .actions .wide{grid-column:1/-1}
 dialog.typing{position:fixed;top:var(--vt,0px);bottom:auto;margin:0 auto;height:var(--vh,100dvh);max-height:var(--vh,100dvh);border-radius:0;padding-top:calc(10px + env(safe-area-inset-top))}
-#d-mode.typing .cats,#d-mode.typing:has(input[type=search]:not(:placeholder-shown)) :is(.quick,.quickTitle){display:none}
+#d-mode.typing .cats:not(.scopes),#d-mode.typing:has(input[type=search]:not(:placeholder-shown)) :is(.quick,.quickTitle){display:none}
 dialog :is(input,textarea){scroll-margin-top:12px}
 .incomingActions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 #live button:disabled{opacity:.35}
@@ -322,28 +322,28 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=49"></script>
-<script src="hours.js?v=49"></script>
-<script src="engine.js?v=49"></script>
-<script src="app.js?v=49"></script>
-<script src="modes.js?v=49"></script>
-<script src="notify.js?v=49"></script>
-<script src="gps.js?v=49"></script>
-<script src="weather.js?v=49"></script>
-<script src="here.js?v=49"></script>
-<script src="order.js?v=49"></script>
-<script src="export.js?v=49"></script>
-<script src="places.js?v=49"></script>
-<script src="live.js?v=49"></script>
-<script src="station.js?v=49"></script>
-<script src="trip.js?v=49"></script>
-<script src="profile.js?v=49"></script>
-<script src="journey.js?v=49"></script>
-<script src="more.js?v=49"></script>
-<script src="ride.js?v=49"></script>
-<script src="finish.js?v=49"></script>
-<script src="late.js?v=49"></script>
-<script src="update.js?v=49"></script>
+<script src="data.js?v=50"></script>
+<script src="hours.js?v=50"></script>
+<script src="engine.js?v=50"></script>
+<script src="app.js?v=50"></script>
+<script src="modes.js?v=50"></script>
+<script src="notify.js?v=50"></script>
+<script src="gps.js?v=50"></script>
+<script src="weather.js?v=50"></script>
+<script src="here.js?v=50"></script>
+<script src="order.js?v=50"></script>
+<script src="export.js?v=50"></script>
+<script src="places.js?v=50"></script>
+<script src="live.js?v=50"></script>
+<script src="station.js?v=50"></script>
+<script src="trip.js?v=50"></script>
+<script src="profile.js?v=50"></script>
+<script src="journey.js?v=50"></script>
+<script src="more.js?v=50"></script>
+<script src="ride.js?v=50"></script>
+<script src="finish.js?v=50"></script>
+<script src="late.js?v=50"></script>
+<script src="update.js?v=50"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>

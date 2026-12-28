@@ -135,7 +135,7 @@ function showMiles(note = '') {
   const editing = d.edit && (S.moves || []).includes(d.edit) ? d.edit : null;
   const form = [
     ...(editing ? [el('p', { className: 'warn', textContent: `${t('editing')}: ${editing.trip}` })] : []),
-    el('div', { className: 'seg cats' }, ...[['country', 'scCountry'], ['city', 'scCity'], ['place', 'scPlace']].map(([k, label]) => btn(t(label), () => { d.scope = k; showMiles(); }, { className: scope === k ? 'on' : '' }))),
+    el('div', { className: 'seg cats scopes' }, ...[['country', 'scCountry'], ['city', 'scCity'], ['place', 'scPlace']].map(([k, label]) => btn(t(label), () => { d.scope = k; showMiles(); }, { className: scope === k ? 'on' : '' }))),
     kind,
     ...(flying ? [two(field('airline', 'text', 'airline'), field('flight', 'text', 'flightNo'))] : []),
     two(labelled('fDate', field('date', 'date', 'fDate')), labelled('fTime', field('time', 'time', 'fTime'))),
