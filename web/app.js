@@ -9,7 +9,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
 let arranging = false, showPast = false;
 const TEXT = {
-  stay: ['Durasi', 'Duration'], typeStay: ['Atau ketik sendiri (menit)', 'Or type it (minutes)'], useStay: ['Pakai', 'Set'], addedList: ['Sudah ditambahkan', 'Added so far'], planTrip: ['Rencanakan trip (bisa beberapa hari)', 'Plan a trip (one or more days)'], shareAll: ['Semua', 'Everything'], shareRest: ['Dari sekarang', 'From now on'], shareNone: ['Tidak ada tempat tersisa untuk dibagikan.', 'There are no places left to share.'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
+  stay: ['Durasi', 'Duration'], favTitle: ['Favorit', 'Favourites'], noFavs: ['Belum ada. Tambahkan dari detail tempat di daftar rencana.', 'None yet. Add one from a place’s details in your plan.'], typeStay: ['Atau ketik sendiri (menit)', 'Or type it (minutes)'], useStay: ['Pakai', 'Set'], addedList: ['Sudah ditambahkan', 'Added so far'], planTrip: ['Rencanakan trip (bisa beberapa hari)', 'Plan a trip (one or more days)'], shareAll: ['Semua', 'Everything'], shareRest: ['Dari sekarang', 'From now on'], shareNone: ['Tidak ada tempat tersisa untuk dibagikan.', 'There are no places left to share.'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
   browse: ['Populer · Indoor · Outdoor', 'Popular · Indoor · Outdoor'],
   bestAt: ['terbaik', 'best'], atEnd: ['di akhir', 'last'], imHere: ['Saya di sini', "I'm here"],
   pdf: ['Export PDF (tabel)', 'Export PDF (table)'], colTime: ['Jam', 'Time'], colPlace: ['Tempat', 'Place'], colWay: ['Cara ke sana', 'How to get there'], colDur: ['Lama', 'Stay'],
@@ -64,7 +64,7 @@ const TEXT = {
   dupe: ['Ditambahkan lagi, sebelumnya sudah ada', 'Added again, it was already in the list'], wait: ['Tunggu, masih mencari', 'Please wait, still searching'],
   over: ['Lewat batas jam pulang', 'Past your latest finish'], fit: ['Padatkan kunjungan', 'Shorten visits'],
   dropOne: ['Kalau masih lewat, hapus satu tempat lalu buat jadwal lagi.', 'If it is still over, remove a place and rebuild.'],
-  addBtn: ['+ Tambah tempat', '+ Add a place'], close: ['Selesai', 'Done'], settings: ['Pengaturan trip', 'Trip settings'],
+  addBtn: ['+ Tambah tempat', '+ Add a place'], close: ['Selesai', 'Done'], settings: ['Hotel & favorit', 'Hotel & favourites'],
   emptyTitle: ['Mau ke mana hari ini?', 'Where to today?'], emptyText: ['Tambahkan tempat, kami susun rute dan jamnya.', 'Add places and we will work out the route and times.'],
   noHotelChip: ['Pasang hotel', 'Set hotel'], until: ['pulang', 'by'], remove: ['Hapus', 'Remove'], stop: ['Berhenti', 'Stop'], finishAt: ['Selesai sekitar', 'Done around'],
   pin: ['Kunci di akhir', 'Keep last'], unpin: ['Lepas kunci', 'Unpin'],
@@ -96,7 +96,7 @@ var zoneOffset = ms => { const p = new Date(ms).toLocaleString('sv-SE', { timeZo
 function tripDate() {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: zone() });
   if (!S.trip?.date) return today;
-  return new Date(Date.parse(S.trip.date + 'T12:00:00Z') + S.trip.day * 86400000).toISOString().slice(0, 10);
+  return S.trip.days?.[S.trip.day]?.date || new Date(Date.parse(S.trip.date + 'T12:00:00Z') + S.trip.day * 86400000).toISOString().slice(0, 10);
 }
 const atTime = time => { const guess = Date.parse(`${tripDate()}T${time}:00Z`); return guess - zoneOffset(guess) * 60000; };
 // Durasi ditulis lengkap supaya tidak terbaca sebagai meter.
@@ -422,18 +422,18 @@ function route(places = S.places) {
 }
 function renderSettings() {
   const wanted = ['mrt', 'bus', 'walk', 'taxi', 'car'].filter(m => S.prefs[m] === 'prefer').map(t).join(', ');
-  const chip = (text, name) => { const b = btn(text, () => $('d-set').showModal()); if (name) b.prepend(icon(name)); return b; };
-  $('chips').replaceChildren(chip(`${S.start}${S.max ? ` – ${S.max}` : ''}`), chip(`${S.hotel ? S.hotel.name : t('noHotelChip')}`, 'hotel'), chip(`${wanted || t('prefTitle')}`, ['mrt', 'bus', 'walk', 'taxi', 'car'].find(m => S.prefs[m] === 'prefer') || 'mrt'));
+  // Jam dan transportasi diatur di perencana trip; hotel dan favorit di lembarnya sendiri.
+  const planAt = id => () => { onboarding(tripDate()); $('d-mode').querySelector(id)?.scrollIntoView({ block: 'start' }); };
+  const chip = (text, name, open) => { const b = btn(text, open); if (name) b.prepend(icon(name)); return b; };
+  $('chips').replaceChildren(chip(`${S.start}${S.max ? ` – ${S.max}` : ''}`, null, planAt('#gTime')), chip(`${S.hotel ? S.hotel.name : t('noHotelChip')}`, 'hotel', () => $('d-set').showModal()), chip(`${wanted || t('prefTitle')}`, ['mrt', 'bus', 'walk', 'taxi', 'car'].find(m => S.prefs[m] === 'prefer') || 'mrt', planAt('#gWay')));
   $('hotelName').replaceChildren(...(S.hotel
     ? [el('b', { textContent: '' + S.hotel.name }), el('br'), whereIs(S.hotel) + ' · ', mapLink(S.hotel), el('br'), btn(t('removeHotel'), () => { S.hotel = null; changed(); }, { className: 'danger' })]
     : [t('noHotel')]));
   $('fromHotel').checked = S.fromHotel; $('toHotel').checked = S.toHotel;
   $('fromHotel').disabled = $('toHotel').disabled = !S.hotel;
-  $('start').value = S.start; $('max').value = S.max;
-  $('noMax').hidden = !S.max;
-  $('prefs').replaceChildren(...['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => el('div', { className: 'pref' }, el('span', {}, icon(m), t(m)),
-    el('div', { className: 'seg' }, ...['prefer', 'ok', 'avoid'].map(v => btn(t(v), () => { S.prefs = { ...S.prefs, [m]: v }; changed(); },
-      { className: S.prefs[m] === v ? (v === 'avoid' ? 'no' : 'on') : '', 'aria-pressed': S.prefs[m] === v }))))));
+  const favs = S.favs || [];
+  $('favs').replaceChildren(...(favs.length ? favs.map(f => el('div', { className: 'line' }, el('span', {}, f.name, f.addr ? el('small', { textContent: f.addr }) : ''),
+    btn(t('remove'), () => { toggleFav(f); renderSettings(); }, { className: 'swap danger' }))) : [el('p', { className: 'mut', textContent: t('noFavs') })]));
 }
 function limitWarning(index) {
   if (!S.limit || !S.steps.length) return null;
@@ -594,9 +594,6 @@ $('lang').onclick = () => {
 };
 $('t-plan').onclick = () => { S.tab = 'plan'; save(); render(); };
 $('t-go').onclick = () => { S.tab = 'go'; save(); render(); };
-$('start').onchange = e => { S.start = e.target.value || '09:00'; changed(); };
-$('noMax').onclick = () => { S.max = ''; changed(); };
-$('max').onchange = e => { S.max = e.target.value; changed(); };
 $('fromHotel').onchange = e => { S.fromHotel = e.target.checked; changed(); };
 $('toHotel').onchange = e => { S.toHotel = e.target.checked; changed(); };
 $('setHotel').onclick = async () => {

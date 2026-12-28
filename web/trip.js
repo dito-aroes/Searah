@@ -6,7 +6,8 @@ Object.assign(TEXT, {
   general: ['Umum', 'General'], halal: ['Halal', 'Halal'], autoFill: ['Itinerary-nya', 'Your itinerary'], fillAuto: ['Buatkan otomatis', 'Make it for me'], fillOwn: ['Tulis sendiri', 'Write my own'],
   autoNote: ['Diisi tempat populer yang muat di jam hari itu dan saling berdekatan.', 'Filled with popular places that fit that day’s hours and sit close together.'],
   dayStart: ['Mulai', 'Start'], dayEnd: ['Selesai (opsional)', 'End (optional)'], endsOn: ['Berakhir', 'Ends'], ownNote: ['Cari tempatnya, atau ketik sendiri satu per baris. Hari boleh dikosongkan dulu.', 'Search for places, or type them one per line. A day can stay empty for now.'], searchPh: ['Cari tempat', 'Search a place'],
-  ownPh: ['Gardens by the Bay\nChinatown\nHaji Lane', 'Gardens by the Bay\nChinatown\nHaji Lane'], lookingUp: ['Mencari tempatmu', 'Looking up your places'], notAdded: ['Tidak ketemu, tambahkan manual', 'Not found, add these yourself'], startDate: ['Mulai tanggal', 'Start date'], go2: ['Susun', 'Build'], skipNow: ['Nanti saja', 'Not now'],
+  ownPh: ['Gardens by the Bay\nChinatown\nHaji Lane', 'Gardens by the Bay\nChinatown\nHaji Lane'], lookingUp: ['Mencari tempatmu', 'Looking up your places'], notAdded: ['Tidak ketemu, tambahkan manual', 'Not found, add these yourself'], startDate: ['Mulai tanggal', 'Start date'], go2: ['Susun', 'Build'], skipNow: ['Nanti saja', 'Not now'], planTitle: ['Atur trip', 'Trip plan'], already: ['Sudah ada jadwal', 'Already planned'], alreadyNote: ['Tanggal lain akan ditambahkan, jadwal lama tetap ada.', 'Other dates are added and your current plan stays.'],
+  dayTaken: ['Sudah ada jadwal di', 'You already have a plan on'], dayTakenAsk: ['Ganti? Ketuk sekali lagi.', 'Replace it? Tap again.'],
   replaceTrip: ['Daftar tempat dan jadwal sekarang akan diganti. Ketuk sekali lagi.', 'Your current places and schedule will be replaced. Tap again.'], day: ['Hari', 'Day'], noCity: ['Kota tidak ditemukan', 'City not found'],
   netFail: ['Tidak bisa mengambil data. Cek koneksi lalu coba lagi.', 'Could not fetch data. Check your connection and try again.'], findMeal: ['Cari', 'Find'], near2: ['dekat', 'near'], noFood: ['Belum ketemu di sekitar situ.', 'Nothing found around there.'],
   halalNote: ['Data dari OpenStreetMap, belum tentu lengkap. Cek sertifikat halal di tempat.', 'Data from OpenStreetMap and may be incomplete. Check the halal certificate on site.'], mealIn: ['sudah ada di jadwal', 'already planned'],
@@ -60,10 +61,18 @@ function fillDay(pool, { start, end }) {
   }
   return { places };
 }
+// Tiap hari menyimpan tanggalnya sendiri, jadi boleh tidak berurutan.
+const dayDate = i => S.trip.days[i]?.date || addDays(S.trip.date, i);
+// Tanggal yang sudah punya tempat.
+function plannedDays() {
+  const days = S.trip ? S.trip.days.map((d, i) => ({ date: dayDate(i), places: i === S.trip.day ? S.places : d.places })) : [{ date: tripDate(), places: S.places }];
+  return days.filter(d => d.places?.length);
+}
+const dayName = date => new Date(date + 'T12:00:00Z').toLocaleDateString(li() ? 'en-GB' : 'id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const emptyDay = () => ({ places: [], steps: [], index: 0, running: false, via: {} });
 function saveDay() {
   if (!S.trip) return;
-  S.trip.days[S.trip.day] = Object.fromEntries(DAY_FIELDS.map(k => [k, S[k]]));
+  S.trip.days[S.trip.day] = { ...Object.fromEntries(DAY_FIELDS.map(k => [k, S[k]])), date: dayDate(S.trip.day) };
 }
 function openDay(i) {
   saveDay();
@@ -83,8 +92,8 @@ function setDays(count) {
 }
 
 const setup = {};
-function onboarding() {
-  Object.assign(setup, { city: S.city || null, label: S.city?.name || 'Singapore', days: S.trip?.days.length || 1, prefs: { ...S.prefs }, meals: { on: [], halal: false, ...S.meals }, sel: S.trip?.day || 0, plan: [], texts: [], picked: {}, date: S.trip?.date >= new Date().toLocaleDateString('en-CA') ? S.trip.date : new Date().toLocaleDateString('en-CA'), armed: false, ...setup.keep });
+function onboarding(date) {
+  Object.assign(setup, { city: S.city || null, label: S.city?.name || 'Singapore', days: 1, prefs: { ...S.prefs }, meals: { on: [], halal: false, ...S.meals }, sel: 0, plan: [], texts: [], picked: {}, date: date || new Date().toLocaleDateString('en-CA', { timeZone: zone() }), armed: false, ...setup.keep });
   drawSetup();
 }
 function drawSetup(note = '') {
@@ -114,12 +123,13 @@ function drawSetup(note = '') {
   // Cara mengisi dan jam tiap hari.
   setup.sel = Math.min(setup.sel, setup.days - 1);
   while (setup.plan.length < setup.days) {
-    const i = setup.plan.length, saved = i === (S.trip?.day || 0) ? S : S.trip?.days[i];
+    const on = addDays(setup.date, setup.plan.length), j = S.trip ? S.trip.days.findIndex((d, k) => dayDate(k) === on) : -1;
+    const saved = S.trip ? (j === S.trip.day ? S : S.trip.days[j]) : S;
     setup.plan.push({ auto: false, start: saved?.start || S.start || '09:00', end: saved?.max ?? S.max ?? '' });
   }
   const plan = setup.plan[setup.sel];
   const step = d => { setup.days = Math.min(21, Math.max(1, setup.days + d)); drawSetup(); };
-  sheetBox(t('newTrip'),
+  sheetBox(t('planTitle'),
     S.running ? el('p', { className: 'warn', textContent: t('runningNote') }) : null,
     group(t('whereTo'), el('p', { className: 'pickedCity' }, icon('locate'), setup.label),
       el('div', { className: 'search' }, input, btn(t('find'), search)),
@@ -128,16 +138,20 @@ function drawSetup(note = '') {
         setTimeout(() => setCity(async () => { const at = await hereNow(); return cityFrom(await osm(`reverse?accept-language=en&zoom=10&lat=${at.lat}&lon=${at.lon}`), t('nearMe')); }));
       }),
       note ? el('p', { className: 'warn', textContent: note }) : null),
-    group(t('howLong'), el('div', { className: 'pair' }, el('div', { className: 'stepper' }, btn('−', () => step(-1)), el('b', { textContent: setup.days }), btn('+', () => step(1))), el('label', {}, el('small', { textContent: t('startDate') }), date)), ends),
-    group(t('autoFill'),
+    group(t('howLong'), el('div', { className: 'pair' }, el('div', { className: 'stepper' }, btn('−', () => step(-1)), el('b', { textContent: setup.days }), btn('+', () => step(1))), el('label', {}, el('small', { textContent: t('startDate') }), date)), ends,
+      plannedDays().length ? el('p', { className: 'mut', textContent: `${t('already')}: ${plannedDays().map(d => dayName(d.date)).join(', ')}. ${t('alreadyNote')}` }) : null),
+    Object.assign(group(t('autoFill'),
       setup.days > 1 ? grid(Math.min(setup.days, 4), Array.from({ length: setup.days }, (_, i) => [i, `${t('day')} ${i + 1}`]), i => setup.sel === i, i => { setup.sel = i; }) : null,
       setup.date ? forecastLine(addDays(setup.date, setup.sel), setup.city || fcPlace()) : null,
       el('div', { className: 'pair daytimes' }, ...[['start', 'dayStart'], ['end', 'dayEnd']].map(([k, label]) => el('label', {}, el('small', { textContent: t(label) }),
         el('input', { type: 'time', value: plan[k], onchange: e => { plan[k] = e.target.value; setup.armed = false; } })))),
       grid(2, [[true, t('fillAuto')], [false, t('fillOwn')]], v => plan.auto === v, v => { plan.auto = v; setup.armed = false; }),
       el('p', { className: 'mut', textContent: t(plan.auto ? 'autoNote' : 'ownNote') }),
-      plan.auto ? null : ownDay(setup.sel)),
-    group(t('howGo'), grid(3, ['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => [m, t(m), m]), m => setup.prefs[m] === 'prefer', m => { setup.prefs[m] = setup.prefs[m] === 'prefer' ? (m === 'car' ? 'avoid' : 'ok') : 'prefer'; })),
+      plan.auto ? null : ownDay(setup.sel)), { id: 'gTime' }),
+    Object.assign(group(t('howGo'), ...['mrt', 'bus', 'walk', 'taxi', 'car'].map(m => el('div', { className: 'pref' }, el('span', {}, icon(m), t(m)),
+      el('div', { className: 'seg' }, ...['prefer', 'ok', 'avoid'].map(v => btn(t(v), () => { setup.prefs[m] = v; drawSetup(); },
+        { className: setup.prefs[m] === v ? (v === 'avoid' ? 'no' : 'on') : '', 'aria-pressed': setup.prefs[m] === v }))))),
+      el('p', { className: 'mut', textContent: t('prefHelp') })), { id: 'gWay' }),
     group(t('meals'), grid(3, Object.keys(MEALS).map(m => [m, t(m)]), m => setup.meals.on.includes(m), m => { setup.meals.on = setup.meals.on.includes(m) ? setup.meals.on.filter(x => x !== m) : [...setup.meals.on, m]; }),
       grid(2, [[false, t('general')], [true, t('halal')]], v => setup.meals.halal === v, v => { setup.meals.halal = v; })),
     btn(t('go2'), finishSetup, { className: 'pri wide' }),
@@ -190,10 +204,13 @@ async function finishSetup() {
   const wantsAuto = plans.some(p => p.auto);
   // Hanya hari yang diisi (otomatis atau ditulis) yang diganti; hari lain dibiarkan.
   const touched = plans.map((p, i) => p.auto || !!setup.texts[i]?.trim());
-  const current = Math.min(S.trip?.day || 0, setup.days - 1);
-  const placesOf = i => i === (S.trip?.day || 0) ? S.places : S.trip?.days[i]?.places;
-  const losing = moved ? !!(S.places.length || S.trip?.days.some(d => d.places?.length)) : touched.some((x, i) => x && placesOf(i)?.length);
-  if (losing && !setup.armed) { setup.armed = true; return drawSetup(t(S.running ? 'endFirst' : 'replaceTrip')); }
+  const dates = plans.map((p, i) => addDays(setup.date, i));
+  const old = plannedDays();
+  const taken = moved ? old : old.filter(d => touched[dates.indexOf(d.date)]);
+  if (taken.length && !setup.armed) {
+    setup.armed = true;
+    return drawSetup(S.running ? t('endFirst') : `${t('dayTaken')} ${taken.map(d => dayName(d.date)).join(', ')}. ${t('dayTakenAsk')}`);
+  }
   const center = setup.city || (S.hotel && !moved ? S.hotel : { lat: 1.2903, lon: 103.8515 });
   const filled = Array(setup.days).fill(null);
   let pool = [];
@@ -228,23 +245,34 @@ async function finishSetup() {
     if (!wantsAuto && !filled.some(Boolean)) return drawSetup(`${t('notAdded')}: ${failed.join(', ')}`);
   }
   // Tempat yang sudah dipakai di hari lain tidak diisikan lagi.
-  const used = new Set(plans.flatMap((p, i) => (filled[i]?.places || (!touched[i] && !moved && placesOf(i)) || []).map(x => norm(x.name))));
+  const used = new Set([...(moved ? [] : old.filter(d => !taken.includes(d))), ...filled.filter(Boolean)].flatMap(d => d.places.map(x => norm(x.name))));
   pool = pool.filter(p => !used.has(norm(p.name)));
   plans.forEach((p, i) => { if (p.auto) filled[i] = fillDay(pool, p); });
-  const ending = S.running && (moved || !!filled[current]);
   const changedWay = JSON.stringify(S.prefs) !== JSON.stringify(setup.prefs);
-  const changedTime = plans[current].start !== S.start || plans[current].end !== S.max;
+  const ending = S.running && (moved || taken.some(d => d.date === tripDate()));
   if (ending) { endTrip(false); S.running = false; }
+  S.trip ||= { day: 0, date: tripDate(), days: [{}] };
   saveDay();
-  if (moved) { S.city = setup.city; S.hotel = null; Live.clear(); S.trip = { day: 0, date: setup.date, days: Array.from({ length: setup.days }, emptyDay) }; }
-  else { setDays(setup.days); S.trip.date = setup.date; }
+  const viewed = dayDate(S.trip.day), before = [S.start, S.max];
+  let days = moved ? [] : S.trip.days.map((d, i) => ({ ...d, date: dayDate(i) }));
+  dates.forEach((date, i) => {
+    const j = days.findIndex(d => d.date === date);
+    const next = { ...(filled[i] ? { ...emptyDay(), ...filled[i] } : days[j] || emptyDay()), date, start: plans[i].start || '09:00', max: plans[i].end };
+    if (j < 0) days.push(next); else days[j] = next;
+  });
+  // Hari kosong di luar yang baru diatur dibuang, lalu diurutkan menurut tanggal.
+  days = days.filter(d => d.places?.length || dates.includes(d.date)).sort((a, b) => a.date.localeCompare(b.date));
+  // Trip yang sedang berjalan tetap di layar; selain itu buka hari yang baru diisi.
+  const target = S.running ? viewed : dates.find((d, i) => filled[i]) || dates[0];
+  if (moved) { S.city = setup.city; S.hotel = null; Live.clear(); }
   S.prefs = { ...setup.prefs }; S.meals = setup.meals; S.onboarded = true;
-  S.trip.days = S.trip.days.map((d, i) => ({ ...(filled[i] ? { ...emptyDay(), ...filled[i] } : d), start: plans[i].start || '09:00', max: plans[i].end }));
-  const day = S.trip.days[S.trip.day];
-  if (moved || filled[S.trip.day]) Object.assign(S, emptyDay(), day, { backup: undefined, here: undefined, order: 'best' });
-  else Object.assign(S, { start: day.start, max: day.max });
+  S.trip = { date: days[0].date, days, day: days.findIndex(d => d.date === target) };
+  const { date: _, ...day } = days[S.trip.day];
+  Object.assign(S, emptyDay(), { backup: undefined, here: undefined, order: 'best', limit: 0 }, day);
+  const fresh = filled[dates.indexOf(target)];
   applyModeNames(); S.tab = 'plan'; save(); $('d-mode').close(); render(); scrollTo(0, 0);
-  if (!moved && !filled[S.trip.day] && (changedWay || changedTime) && S.steps.length) { if (S.running) replan(); else $('make').onclick(); }
+  const changedTime = target === viewed && (S.start !== before[0] || S.max !== before[1]);
+  if (!moved && !fresh && (changedWay || changedTime) && S.steps.length) { if (S.running) replan(); else $('make').onclick(); }
   if (ending && S.history?.[0]) showSummary(S.history[0]);
   delete S.finished;
   msg(failed.length ? `${t('notAdded')}: ${failed.join(', ')}` : '');
@@ -259,12 +287,11 @@ function dayBar() {
   const tabs = $('daytabs');
   // Baru muncul kalau sudah ada tempat di salah satu hari.
   tabs.hidden = n < 2 || !(S.places.length || S.trip.days.some((d, i) => i !== S.trip.day && d.places?.length));
-  const date = i => new Date(Date.parse(S.trip.date + 'T12:00:00Z') + i * 864e5).toLocaleDateString(li() ? 'en-GB' : 'id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   tabs.replaceChildren(...(n > 1 ? Array.from({ length: n }, (_, i) => {
     const b = btn(`${t('day')} ${i + 1}`, () => openDay(i), { className: i === S.trip.day ? 'on' : '' });
-    if (S.trip.date) b.append(el('small', { textContent: date(i) }));
+    if (S.trip.date) b.append(el('small', { textContent: dayName(dayDate(i)) }));
     // Prakiraan singkat di tiap tab; digambar ulang begitu datanya sampai.
-    const day = S.trip.date && forecast(fcPlace(), render).days?.[addDays(S.trip.date, i)];
+    const day = S.trip.date && forecast(fcPlace(), render).days?.[dayDate(i)];
     if (day) b.append(el('small', { className: 'fc' }, icon(fcSky(day.code)[0]), `${day.max}° · ${day.rain ?? 0}%`));
     return b;
   }) : []));

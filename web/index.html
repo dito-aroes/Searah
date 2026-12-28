@@ -65,6 +65,8 @@ a{color:var(--brand)}
 #top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px}
 #top header{margin-bottom:10px}
 .past{width:100%;margin:0 0 12px}
+#favs .line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}#favs .line>span{min-width:0;overflow-wrap:anywhere}#favs .line small{display:block;color:var(--mut)}#favs .line button{flex:none;margin:0}
+#planWx{margin:10px 0;font-size:14px}#planWx:empty{display:none}#planWx>*{margin:0}
 .fcline:empty{display:none}.fcline{margin:8px 0}.fcline .row{gap:8px;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;font-size:14px}.fcline .row>span{flex:1;min-width:0}.fcline .row svg{flex:none;margin:1px 0 0}.fcline small{display:block;margin-top:2px}
 #daytabs small.fc{display:flex;gap:4px;justify-content:center;align-items:center;white-space:nowrap}#daytabs small.fc svg{width:13px;height:13px;margin:0;flex:none}
 #d-mode .daytimes{margin:10px 0;grid-template-columns:1fr 1fr}.daytimes label{flex:1;min-width:0}.daytimes small{display:block;color:var(--mut)}.daytimes input{width:100%;box-sizing:border-box}
@@ -207,7 +209,7 @@ dialog::backdrop{background:#0007}
 .sheethead{position:sticky;top:0;background:var(--card);display:flex;align-items:center;padding:16px 0 10px;z-index:1}.sheethead b{flex:1;font-size:18px}
 .check{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
 .check input{width:22px;height:22px;accent-color:var(--brand)}
-.pref{display:flex;align-items:center;gap:10px;margin-bottom:8px}.pref>span{width:84px;flex:none}
+.pref{display:flex;align-items:center;gap:10px;margin-bottom:8px}.pref>span{width:96px;flex:none;display:flex;align-items:center;gap:6px;font-size:14px;line-height:1.2}.pref>span svg{flex:none;margin:0}
 .pref .seg{flex:1}.pref .seg button{font-size:13px;padding:6px 2px}.pref .seg button.no{background:#e5484d;color:#fff}
 details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summary{margin-bottom:4px}
 #sug button{font-weight:500;font-size:14px;padding:8px 12px;border-radius:99px}
@@ -259,6 +261,7 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 <section id="plan">
   <div class="card" id="incoming" hidden role="status" style="padding:16px;margin-top:14px"></div>
   <div class="chips" id="chips"></div>
+  <div id="planWx"></div>
   <div class="card" id="list"></div>
   <button class="addrow" id="openAdd" type="button" data-t="addBtn">+ Tambah tempat</button>
   <div class="dock"><div class="row"><button id="opt" type="button" data-t="opt">Urutkan</button><button id="make" class="pri" type="button" data-t="make">Buat jadwal</button></div></div>
@@ -296,18 +299,14 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 </dialog>
 
 <dialog id="d-set">
-  <div class="sheethead"><b data-t="settings">Pengaturan trip</b><button class="ghost" type="button" data-close data-t="close">Selesai</button></div>
-  <div class="row"><label class="grow mut"><span data-t="startAt"></span><input type="time" id="start"></label>
-  <label class="grow mut"><span data-t="maxAt"></span><input type="time" id="max"></label></div>
-  <button id="noMax" class="ghost" type="button" data-t="noMax"></button>
+  <div class="sheethead"><b data-t="settings">Hotel & favorit</b><button class="ghost" type="button" data-close data-t="close">Selesai</button></div>
   <h2 data-t="hotelTitle">Hotel</h2>
   <p id="hotelName" class="mut"></p>
   <div class="row"><input id="hotel" class="grow" list="known" data-p="hotelPh"><button id="setHotel" type="button" data-t="set">Pasang</button></div>
   <label class="check"><span data-t="fromHotel"></span><input type="checkbox" id="fromHotel"></label>
   <label class="check"><span data-t="toHotel"></span><input type="checkbox" id="toHotel"></label>
-  <h2 data-t="prefTitle">Transportasi</h2>
-  <div id="prefs"></div>
-  <p class="mut" data-t="prefHelp"></p>
+  <h2 data-t="favTitle">Favorit</h2>
+  <div id="favs"></div>
 </dialog>
 
 <dialog id="d-share">
@@ -321,28 +320,28 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=46"></script>
-<script src="hours.js?v=46"></script>
-<script src="engine.js?v=46"></script>
-<script src="app.js?v=46"></script>
-<script src="modes.js?v=46"></script>
-<script src="notify.js?v=46"></script>
-<script src="gps.js?v=46"></script>
-<script src="weather.js?v=46"></script>
-<script src="here.js?v=46"></script>
-<script src="order.js?v=46"></script>
-<script src="export.js?v=46"></script>
-<script src="places.js?v=46"></script>
-<script src="live.js?v=46"></script>
-<script src="station.js?v=46"></script>
-<script src="trip.js?v=46"></script>
-<script src="profile.js?v=46"></script>
-<script src="journey.js?v=46"></script>
-<script src="more.js?v=46"></script>
-<script src="ride.js?v=46"></script>
-<script src="finish.js?v=46"></script>
-<script src="late.js?v=46"></script>
-<script src="update.js?v=46"></script>
+<script src="data.js?v=48"></script>
+<script src="hours.js?v=48"></script>
+<script src="engine.js?v=48"></script>
+<script src="app.js?v=48"></script>
+<script src="modes.js?v=48"></script>
+<script src="notify.js?v=48"></script>
+<script src="gps.js?v=48"></script>
+<script src="weather.js?v=48"></script>
+<script src="here.js?v=48"></script>
+<script src="order.js?v=48"></script>
+<script src="export.js?v=48"></script>
+<script src="places.js?v=48"></script>
+<script src="live.js?v=48"></script>
+<script src="station.js?v=48"></script>
+<script src="trip.js?v=48"></script>
+<script src="profile.js?v=48"></script>
+<script src="journey.js?v=48"></script>
+<script src="more.js?v=48"></script>
+<script src="ride.js?v=48"></script>
+<script src="finish.js?v=48"></script>
+<script src="late.js?v=48"></script>
+<script src="update.js?v=48"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>

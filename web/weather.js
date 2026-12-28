@@ -54,15 +54,15 @@ function forecast(place, done) {
 const addDays = (date, n) => new Date(Date.parse(date + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const fcSky = c => c >= 95 ? ['rain', 'fcStorm'] : (c >= 71 && c <= 77) || c === 85 || c === 86 ? ['cloud', 'fcSnow'] : wet(c) ? ['rain', 'fcRain'] : c >= 45 && c <= 48 ? ['cloud', 'fcFog'] : c <= 1 ? ['sun', 'fcSun'] : ['cloud', 'fcCloud'];
 // Satu baris prakiraan untuk satu tanggal, terisi sendiri begitu datanya sampai.
-function forecastLine(date, place = fcPlace(), head = true) {
+function forecastLine(date, place = fcPlace(), tip = true) {
   const box = el('div', { className: 'fcline' });
   const fill = () => {
     const hit = forecast(place, fill), day = hit.days?.[date];
     const name = new Date(date + 'T12:00:00Z').toLocaleDateString(li() ? 'en-GB' : 'id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
     if (!day) return box.replaceChildren(...(hit.days ? [el('span', { className: 'mut', textContent: t('fcFar') })] : hit.failed ? [el('span', { className: 'mut', textContent: t('wxFail') })] : []));
     const [sky, label] = fcSky(day.code), rainy = day.rain >= 60;
-    box.replaceChildren(el('div', { className: 'row' }, icon(sky), el('span', { className: 'grow', textContent: [head && name, t(label), `${day.min}–${day.max}°`, day.rain != null && `${t('chance')} ${day.rain}%`].filter(Boolean).join(' · ') })),
-      ...(rainy ? [el('small', { className: 'mut', textContent: t('fcTip') })] : []));
+    box.replaceChildren(el('div', { className: 'row' }, icon(sky), el('span', { className: 'grow', textContent: [name, t(label), `${day.min}–${day.max}°`, day.rain != null && `${t('chance')} ${day.rain}%`].filter(Boolean).join(' · ') })),
+      ...(tip && rainy ? [el('small', { className: 'mut', textContent: t('fcTip') })] : []));
   };
   fill();
   return box;
@@ -89,13 +89,19 @@ function weatherBar() {
   const sky = rain || soon ? 'rain' : wx && wx.code <= 1 ? 'sun' : 'cloud';
   const label = rain ? t('raining') : soon ? t('rainSoon') : wx ? t(wx.code <= 1 ? 'dry' : 'cloudy') : wxFailed ? t('wxFail') : '';
   const places = openPlaces().places;
+  // Cukup satu baris: cuaca sekarang untuk hari ini, prakiraan untuk hari lain.
+  const date = tripDate(), today = date === new Date().toLocaleDateString('en-CA', { timeZone: zone() });
+  const line = today ? el('div', { className: 'row' }, el('span', { className: 'grow' }, icon(sky), [label, wx && `${wx.temp}°`, wx && `${t('chance')} ${wx.chance}%`].filter(Boolean).join(' · ')),
+    wx?.now ? null : btn(t(S.rain ? 'notRain' : 'imRain'), () => { S.rain = !S.rain; save(); render(); }, { className: 'swap' }))
+    : forecastLine(date, fcPlace(), false);
+  // Di tab Rencana letaknya tepat di atas daftar tempat.
+  const inPlan = S.tab === 'plan';
+  $('planWx').replaceChildren(...(inPlan ? [line] : []));
   box.replaceChildren(...[
     typeof locationRow === 'function' ? locationRow() : null,
-    el('div', { className: 'row' }, el('span', { className: 'grow' }, icon(sky), [label, wx && `${wx.temp}°`, wx && `${t('chance')} ${wx.chance}%`].filter(Boolean).join(' · ')),
-      wx?.now ? null : btn(t(S.rain ? 'notRain' : 'imRain'), () => { S.rain = !S.rain; save(); render(); }, { className: 'swap' })),
+    inPlan ? null : line,
     places.length > 1 && typeof setOrder === 'function' ? el('div', { className: 'seg modes', role: 'group', 'aria-label': t('orderMode') },
       ...['best', 'in', 'out'].map(m => btn(t('order_' + m), () => setOrder(m), { className: (S.order || 'best') === m ? 'on' : '' }))) : null,
-    forecastLine(tripDate()),
     el('div', { className: 'actions' }, ...[
       typeof addPlaces === 'function' ? btn(t('addPlace'), addPlaces, { className: (rain || soon) ? 'rain' : 'tint' }) : null,
       S.backup && typeof restoreOriginal === 'function' ? btn(t('undo'), restoreOriginal) : null,
