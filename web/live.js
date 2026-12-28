@@ -47,11 +47,14 @@ const Live = (() => {
   };
   // Ubah satu itinerary Transitous menjadi langkah-langkah aplikasi.
   // Data jadwal Singapura tidak menyertakan warna jalur, jadi pakai warna resmi MRT/LRT.
+  const SG_ENDS = { DT: { EXPO: 'SUNGEI BEDOK' }, TE: { BAYSHORE: 'SUNGEI BEDOK' }, NE: { PUNGGOL: 'PUNGGOL COAST' } };
   const SG_LINES = { NS: '#D42E12', EW: '#009645', CG: '#009645', NE: '#9900AA', CC: '#FA9E0D', CE: '#FA9E0D', DT: '#005EC4', TE: '#9D5B25', BP: '#748477', SK: '#748477', PG: '#748477' };
   const inSG = () => !S.city || S.city.cc === 'SG';
   const lineColor = (mode, line, given) => /^[0-9a-f]{6}$/i.test(given || '') ? '#' + given : (mode === 'train' && inSG() && SG_LINES[line]) || '#2563EB';
   // Headsign seperti "TUAS LINK to PASIR RIS" menyebut seluruh jalur; yang dipakai hanya ujung arah kereta ini.
-  const towards = l => l.tripTo?.name && String(l.headsign || '').endsWith(` to ${l.tripTo.name}`) ? l.tripTo.name : l.headsign;
+  // Data jadwal masih memakai ujung jalur lama; plang di stasiun sudah memakai yang baru.
+  const terminus = (line, name) => (inSG() && SG_ENDS[line]?.[String(name || '').trim().toUpperCase()]) || name;
+  const towards = l => terminus(lineOf(l), l.tripTo?.name && String(l.headsign || '').endsWith(` to ${l.tripTo.name}`) ? l.tripTo.name : l.headsign);
   // Jam berangkat jalur yang sama dari halte yang sama, dikumpulkan dari semua pilihan rute.
   const lineOf = l => l.displayName || l.routeShortName || l.routeLongName || '';
   const departures = (all, leg) => [...new Set(all.flatMap(i => i.legs || []).filter(l => l.mode === leg.mode && lineOf(l) === lineOf(leg) && l.from.name === leg.from.name).map(l => Date.parse(l.startTime)).filter(Boolean))].sort((x, y) => x - y);
@@ -386,4 +389,16 @@ function timetable(s, i) {
     fixed = true;
   }
   if (fixed) { save(); setTimeout(render); }
+}
+// Arah di langkah yang sudah tersimpan ikut diganti ke ujung jalur yang baru.
+{
+  const ENDS = { DT: ['EXPO', 'SUNGEI BEDOK'], TE: ['BAYSHORE', 'SUNGEI BEDOK'], NE: ['PUNGGOL', 'PUNGGOL COAST'] };
+  let changed = false;
+  for (const s of !S.city || S.city.cc === 'SG' ? [S, ...(S.trip?.days || [])].flatMap(d => d.steps || []) : []) {
+    const end = s.kind === 'ride' && ENDS[s.badge];
+    if (!end) continue;
+    const old = new RegExp(`(arah|towards) ${end[0]}(?= ·|$)`, 'i');
+    s.detail = s.detail?.map(d => { if (!old.test(d)) return d; changed = true; return d.replace(old, `$1 ${end[1]}`); });
+  }
+  if (changed) { save(); setTimeout(render); }
 }
