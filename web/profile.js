@@ -18,7 +18,7 @@ function record(step, at = Date.now()) {
   S.log ||= []; S.moves ||= [];
   if (step.kind === 'visit') {
     const name = String(Array.isArray(step.title) ? step.title[0] : step.title);
-    if (!S.log.some(v => v.name === name && at - v.at < 12 * 3600000)) S.log.push({ at, name, ...(step.dest && { lat: step.dest.lat, lon: step.dest.lon }), city: S.city?.name || 'Singapore', cc: CC() });
+    if (!S.log.some(v => !v.manual && v.name === name && at - v.at < 12 * 3600000)) S.log.push({ at, name, ...(step.dest && { lat: step.dest.lat, lon: step.dest.lon }), city: S.city?.name || 'Singapore', cc: CC() });
     return;
   }
   const mode = step.mode || { walk: 'walk', taxi: 'taxi', car: 'car', bus: 'bus', ride: 'train' }[step.kind];

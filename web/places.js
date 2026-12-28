@@ -41,7 +41,9 @@ function beenThere(place) {
   if (at.some(i => i < start)) return t('wasToday');
   if (at.length) return t('inPlan');
   const old = (S.log || []).findLast(v => placeKey(v) === key);
-  return old ? `${t('wasHere')} (${new Date(old.at).toLocaleDateString(li() ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short' })})` : '';
+  if (!old) return '';
+  const on = old.manual ? dateText(old.date) : new Date(old.at).toLocaleDateString(li() ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short' });
+  return `${t('wasHere')}${on ? ` (${on})` : ''}`;
 }
 // Nama harus unik karena jadwal mencocokkan tempat lewat namanya.
 function uniquePlace(place) {
