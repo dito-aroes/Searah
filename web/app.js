@@ -9,7 +9,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 // Dipakai renderList/render sejak awal, sebelum berkas lain dimuat.
 let arranging = false, showPast = false;
 const TEXT = {
-  stay: ['Durasi', 'Duration'], favTitle: ['Favorit', 'Favourites'], noFavs: ['Belum ada. Tambahkan dari detail tempat di daftar rencana.', 'None yet. Add one from a place’s details in your plan.'], typeStay: ['Atau ketik sendiri (menit)', 'Or type it (minutes)'], useStay: ['Pakai', 'Set'], addedList: ['Sudah ditambahkan', 'Added so far'], planTrip: ['Rencanakan trip (bisa beberapa hari)', 'Plan a trip (one or more days)'], shareAll: ['Semua', 'Everything'], shareRest: ['Dari sekarang', 'From now on'], shareNone: ['Tidak ada tempat tersisa untuk dibagikan.', 'There are no places left to share.'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
+  stay: ['Durasi', 'Duration'], byClock: ['Atur berdasarkan jam', 'Set by time'], byClockOpt: ['Atur jam (opsional)', 'Set a time (optional)'], spanFrom: ['Dari jam', 'From'], spanTo: ['Sampai jam', 'To'], spanBad: ['Jam selesai harus setelah jam mulai, paling lama 12 jam', 'The end must be after the start, 12 hours at most'], favTitle: ['Favorit', 'Favourites'], noFavs: ['Belum ada. Tambahkan dari detail tempat di daftar rencana.', 'None yet. Add one from a place’s details in your plan.'], typeStay: ['Atau ketik sendiri (menit)', 'Or type it (minutes)'], useStay: ['Pakai', 'Set'], addedList: ['Sudah ditambahkan', 'Added so far'], planTrip: ['Rencanakan trip (bisa beberapa hari)', 'Plan a trip (one or more days)'], shareAll: ['Semua', 'Everything'], shareRest: ['Dari sekarang', 'From now on'], shareNone: ['Tidak ada tempat tersisa untuk dibagikan.', 'There are no places left to share.'], booking: ['Jam booking', 'Booking time'], bookingNote: ['Harus sudah sampai jam ini. Tempat ini tidak ikut diacak.', 'You must arrive by this time. This place is never reshuffled.'], save2: ['Simpan', 'Save'], unbook: ['Hapus jam booking', 'Remove booking time'],
   browse: ['Populer · Indoor · Outdoor', 'Popular · Indoor · Outdoor'],
   bestAt: ['terbaik', 'best'], atEnd: ['di akhir', 'last'], imHere: ['Saya di sini', "I'm here"],
   pdf: ['Export PDF (tabel)', 'Export PDF (table)'], colTime: ['Jam', 'Time'], colPlace: ['Tempat', 'Place'], colWay: ['Cara ke sana', 'How to get there'], colDur: ['Lama', 'Stay'],
@@ -219,8 +219,35 @@ const STAYS = [
   [/barrage|flyer|observation|viewpoint|sky ?deck|tower|eiffel|tunnel/i, 45], [/lane|street|\bst\b|hill|station|merlion|fountain|bridge/i, 40],
 ];
 const typicalMin = name => STAYS.find(([rule]) => rule.test(String(name)))?.[1];
+// Atur berdasarkan jam: mulai dan selesai menentukan durasinya.
+const toClock = s => +s.slice(0, 2) * 60 + +s.slice(3);
+const plusClock = (s, m) => { const t = (toClock(s) + m) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+const spanMinutes = (from, to) => { const m = from && to ? (toClock(to) - toClock(from) + 1440) % 1440 : 0; return m >= 5 && m <= 720 ? m : 0; };
+// "12:30-16:00" di daftar tempelan atau isian trip.
+function parseSpan(text) {
+  const x = String(text || '').match(/^(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})$/);
+  if (!x || +x[1] > 23 || +x[3] > 23 || +x[2] > 59 || +x[4] > 59) return null;
+  const fix = `${x[1].padStart(2, '0')}:${x[2]}`, min = spanMinutes(fix, `${x[3].padStart(2, '0')}:${x[4]}`);
+  return min ? { fix, min } : null;
+}
+// Dua isian jam. `lock` = jam mulai sudah lewat, jadi hanya selesainya yang bisa diubah.
+function spanInputs(from = '', to = '', lock = false) {
+  const start = el('input', { type: 'time', value: from, disabled: lock }), end = el('input', { type: 'time', value: to });
+  const info = el('small', { className: 'mut' });
+  const show = () => { const m = spanMinutes(start.value, end.value); info.textContent = m ? `${t('stay')} ${mins(m)}` : start.value && end.value ? t('spanBad') : ''; };
+  start.oninput = end.oninput = show;
+  show();
+  const node = el('div', { className: 'span' }, el('b', { textContent: t('byClock') }),
+    el('div', { className: 'two' }, el('label', {}, el('small', { textContent: t('spanFrom') }), start), el('label', {}, el('small', { textContent: t('spanTo') }), end)), info);
+  return { node, value: () => { const min = spanMinutes(start.value, end.value); return min ? { fix: start.value, min, to: end.value } : null; } };
+}
+function spanField(from, to, use, lock) {
+  const f = spanInputs(from, to, lock);
+  f.node.append(btn(t('useStay'), () => { const v = f.value(); if (v) use(v); }, { className: 'swap tint wide' }));
+  return f.node;
+}
 // Hanya mengganti durasi bawaan; durasi yang diisi sendiri dan hotel dibiarkan.
-const withStay = p => p.hotel || (p.min && ![30, 45, 60, 75].includes(p.min)) || p.min === 0 ? p : { ...p, min: typicalMin(p.name) || p.min || 60 };
+const withStay = p => p.fix || p.hotel || (p.min && ![30, 45, 60, 75].includes(p.min)) || p.min === 0 ? p : { ...p, min: typicalMin(p.name) || p.min || 60 };
 // Tempat yang sama boleh masuk lagi; namanya diberi nomor supaya tidak tertukar.
 function numbered(p, list) {
   if (!list.some(x => norm(x.name) === norm(p.name))) return p;
@@ -350,9 +377,14 @@ async function addLines(lines) {
     if (!p) { failed.push(line); continue; }
     p = withStay(p);
     if (mins && !isNaN(+mins)) p.min = +mins;
+    const span = parseSpan(mins);
     if (has(p)) again.push(name);
     p = numbered(p, S.places);
-    S.places.push(p); added.push(`${p.name} — ${whereIs(p)}`); changed();
+    if (span) p = { ...p, ...span };
+    S.places.push(p); added.push(`${p.name} — ${whereIs(p)}`);
+    // Tempat berjam langsung ditaruh di urutan yang keburu.
+    if (span && !S.running && typeof placeFixed === 'function') S.places = placeFixed(S.places, openPlaces().origin);
+    changed();
   }
   lock(false); render();
   msg([failed.length ? `${t('notFound')}: ${failed.join(', ')}` : added.length === 1 ? `${t('added')} ${added[0]}` : t('added'), again.length ? `${t('dupe')}: ${again.join(', ')}` : ''].filter(Boolean).join(' · '));
@@ -377,7 +409,7 @@ function renderList() {
     const minutes = d => { p.min = Math.max(0, p.min + d); changed(); };
     return el('div', { className: 'place' },
       el('button', { type: 'button', className: 'head', 'aria-expanded': open, onclick: () => { openRow = open ? null : p.name; renderList(); } },
-        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, tx(p.name) + (p.fix ? ` · ${t('booking')} ${p.fix}` : typeof stickText === 'function' && stickText(p) ? ` · ${stickText(p)}` : ''), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '' + hoursText(p) })),
+        el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'name' }, tx(p.name) + (p.fix ? ` · ${p.fix}–${plusClock(p.fix, p.min)}` : typeof stickText === 'function' && stickText(p) ? ` · ${stickText(p)}` : ''), el('small', { textContent: whereIs(p) }), el('small', { textContent: (typeof ioText === 'function' ? ioText(p) + ' · ' : '') + '' + hoursText(p) })),
         el('span', { className: 'mut', textContent: i < fixed ? t('visitedMark') : arranging ? '' : mins(p.min) })),
       arranging && i >= fixed ? el('div', { className: 'arrows' },
         btn('↑', () => move(i, -1), { 'aria-label': t('up'), disabled: i === fixed || !!p.fix }),
@@ -393,6 +425,7 @@ function renderList() {
         typeof bookingField === 'function' && i >= fixed ? bookingField(p.name) : null,
         typeof positionField === 'function' && i >= fixed ? positionField(p.name) : null,
         stayInput(p.min, n => minutes(n - p.min)),
+        i >= fixed ? spanField(p.fix || '', p.fix ? plusClock(p.fix, p.min) : '', v => setSpan(p.name, v)) : null,
         el('div', { className: 'wrap' },
           btn('−15', () => minutes(-15)), btn('+15', () => minutes(15)),
           btn('↑', () => move(i, -1), { 'aria-label': t('up') }), btn('↓', () => move(i, 1), { 'aria-label': t('down') }),

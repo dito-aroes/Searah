@@ -65,6 +65,7 @@ a{color:var(--brand)}
 #top{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 -16px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 8px}
 #top header{margin-bottom:10px}
 .past{width:100%;margin:0 0 12px}
+.span{margin:8px 0 12px}.span>b{display:block;font-size:14px;margin-bottom:4px}.span .two{display:flex;gap:8px}.span label{flex:1;min-width:0}.span label small{display:block;color:var(--mut)}.span input{width:100%;box-sizing:border-box;height:44px;font-size:16px;background:var(--soft);border:0;border-radius:12px;padding:8px 12px;color:inherit;margin:4px 0 0}.span input:disabled{opacity:.5}.span>button{width:100%;margin:8px 0 0}
 #favs .line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0}#favs .line>span{min-width:0;overflow-wrap:anywhere}#favs .line small{display:block;color:var(--mut)}#favs .line button{flex:none;margin:0}
 #planWx{margin:10px 0;font-size:14px}#planWx:empty{display:none}#planWx>*{margin:0}
 .fcline:empty{display:none}.fcline{margin:8px 0}.fcline .row{gap:8px;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;font-size:14px}.fcline .row>span{flex:1;min-width:0}.fcline .row svg{flex:none;margin:1px 0 0}.fcline small{display:block;margin-top:2px}
@@ -282,6 +283,7 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
 <dialog id="d-add">
   <div class="sheethead"><b data-t="addTitle">Tambah tempat</b><button class="ghost" type="button" data-close data-t="close">Selesai</button></div>
   <div class="row"><input id="name" class="grow" list="known" data-p="namePh"><button id="add" class="pri" type="button" data-t="add">Tambah</button></div>
+  <div class="span"><b data-t="byClockOpt">Atur jam (opsional)</b><div class="two"><label><small data-t="spanFrom">Dari jam</small><input type="time" id="addFrom"></label><label><small data-t="spanTo">Sampai jam</small><input type="time" id="addTo"></label></div></div>
   <datalist id="known"></datalist>
   <p class="mut" id="msg" role="status"></p>
   <div id="added"></div>
@@ -320,28 +322,28 @@ details summary{cursor:pointer;font-weight:600;padding:12px 0}details[open] summ
   <textarea id="incode" data-p="importPh" rows="3"></textarea>
   <button id="import" type="button" data-t="open">Buka</button>
 </dialog>
-<script src="data.js?v=48"></script>
-<script src="hours.js?v=48"></script>
-<script src="engine.js?v=48"></script>
-<script src="app.js?v=48"></script>
-<script src="modes.js?v=48"></script>
-<script src="notify.js?v=48"></script>
-<script src="gps.js?v=48"></script>
-<script src="weather.js?v=48"></script>
-<script src="here.js?v=48"></script>
-<script src="order.js?v=48"></script>
-<script src="export.js?v=48"></script>
-<script src="places.js?v=48"></script>
-<script src="live.js?v=48"></script>
-<script src="station.js?v=48"></script>
-<script src="trip.js?v=48"></script>
-<script src="profile.js?v=48"></script>
-<script src="journey.js?v=48"></script>
-<script src="more.js?v=48"></script>
-<script src="ride.js?v=48"></script>
-<script src="finish.js?v=48"></script>
-<script src="late.js?v=48"></script>
-<script src="update.js?v=48"></script>
+<script src="data.js?v=49"></script>
+<script src="hours.js?v=49"></script>
+<script src="engine.js?v=49"></script>
+<script src="app.js?v=49"></script>
+<script src="modes.js?v=49"></script>
+<script src="notify.js?v=49"></script>
+<script src="gps.js?v=49"></script>
+<script src="weather.js?v=49"></script>
+<script src="here.js?v=49"></script>
+<script src="order.js?v=49"></script>
+<script src="export.js?v=49"></script>
+<script src="places.js?v=49"></script>
+<script src="live.js?v=49"></script>
+<script src="station.js?v=49"></script>
+<script src="trip.js?v=49"></script>
+<script src="profile.js?v=49"></script>
+<script src="journey.js?v=49"></script>
+<script src="more.js?v=49"></script>
+<script src="ride.js?v=49"></script>
+<script src="finish.js?v=49"></script>
+<script src="late.js?v=49"></script>
+<script src="update.js?v=49"></script>
 <script>if (!S.onboarded && !S.places.length && !location.hash) setTimeout(() => { if (!S.places.length && !document.querySelector('dialog[open]')) onboarding(); }, 1700); render();</script>
 </body>
 </html>

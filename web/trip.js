@@ -236,7 +236,7 @@ async function finishSetup() {
         let p = null;
         try { p = picked ? { ...picked } : await resolve(name); } catch { /* dicatat sebagai tidak ketemu */ }
         if (!p) failed.push(line);
-        else places.push(numbered(+typed ? { ...p, name, min: +typed } : withStay(p), places));
+        else places.push({ ...numbered(+typed ? { ...p, name, min: +typed } : withStay(p), places), ...parseSpan(typed) });
       }
       if (places.length) filled[i] = { places };
     }

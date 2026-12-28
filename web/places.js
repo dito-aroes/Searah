@@ -53,8 +53,9 @@ function uniquePlace(place) {
 }
 
 // Sisipkan tempat baru ke bagian yang belum dijalani. `k` = indeks di bagian itu; null = paling hemat jarak.
-function insertPlace(place, k) {
+function insertPlace(place, k, span) {
   place = uniquePlace(withStay(place));
+  if (span) place = { ...place, fix: span.fix, min: span.min };
   const { origin, places, start } = openPlaces();
   if (k == null) {
     const end = S.hotel && S.toHotel ? S.hotel : null;
@@ -109,11 +110,15 @@ function goNow(place) {
 
 function choosePosition(place) {
   const { places } = openPlaces();
-  const item = (label, k, extra = '') => btn(label, () => { $('d-mode').close(); insertPlace(place, k); }, { className: 'mode ' + extra });
+  // Jam boleh dikosongkan; kalau diisi, urutannya mengikuti jam itu.
+  // Jam yang sudah diisi di lembar Tambah tempat ikut terbawa.
+  const clock = spanInputs($('addFrom').value, $('addTo').value);
+  const item = (label, k, extra = '') => btn(label, () => { const span = clock.value(); $('d-mode').close(); $('addFrom').value = $('addTo').value = ''; insertPlace(place, k, span); }, { className: 'mode ' + extra });
   const again = beenThere(place);
   sheet(t('where'), el('p', {}, el('b', { textContent: tx(place.name) }), el('br'), el('span', { className: 'mut', textContent: hoursText(place) })),
     again ? el('div', { className: 'warn', textContent: `${again}. ${t('addAgain')}`, style: 'margin:0 0 10px' }) : '',
     el('div', { className: 'wrap', style: 'margin:0 0 10px' }, favButton(place, () => choosePosition(place))),
+    clock.node,
     item(t('posBest'), null, 'on'),
     ...positionChoices(place, places, item));
 }

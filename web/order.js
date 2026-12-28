@@ -103,6 +103,16 @@ function setBooking(name, time) {
   keepOriginal();
   applyOpen(start, places);
 }
+// Jam mulai dan selesai sekaligus: jam mulainya jadi jam tetap, selisihnya jadi durasi.
+function setSpan(name, { fix, min }) {
+  const i = S.places.findIndex(p => String(p.name) === String(name));
+  if (i < 0) return;
+  S.places[i] = { ...S.places[i], fix, min };
+  delete S.lateOk;
+  const { places, start } = openPlaces();
+  keepOriginal();
+  applyOpen(start, places);
+}
 function bookingField(name) {
   const place = S.places.find(p => String(p.name) === String(name));
   if (!place) return null;
@@ -229,6 +239,11 @@ function editDuration(i) {
     el('div', { className: 'grid', style: '--cols:4' }, ...[-15, -5, 5, 15].map(n => btn(`${n > 0 ? '+' : '−'}${Math.abs(n)}`, () => set(step.minutes + n)))),
     el('div', { className: 'grid', style: '--cols:3' }, ...[15, 30, 45, 60, 90, 120, 180, 240, 480].map(n => btn(mins(n), () => set(n), { className: 'pick' + (step.minutes === n ? ' on' : '') }))),
     stayInput(step.minutes, set),
+    // Kunjungan yang sedang berjalan sudah dimulai, jadi hanya jam selesainya yang diatur.
+    spanField(hm(step.start), hm(step.end), v => {
+      if (S.running && i === S.index) return set(v.min);
+      d.close(); setSpan(step.title, v);
+    }, S.running && i === S.index),
     bookingField(step.title) ?? '',
     positionField(step.title) ?? '',
     btn(t('close'), () => d.close(), { className: 'pri wide' }));
