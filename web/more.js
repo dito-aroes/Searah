@@ -98,8 +98,8 @@ function embassyCard(e) {
       row('emMail', e.email, /^[^\s@<>"?&]+@[^\s@<>"?&]+$/.test(e.email || '') ? `mailto:${e.email}` : null),
       row('emWeb', e.web && e.web.replace(/^https?:\/\/(www\.)?/, '').slice(0, 34), /^https?:\/\//.test(e.web || '') ? e.web : null)].filter(Boolean));
 }
-function embassySection() {
-  const box = el('div'), cc = CC(), nat = S.nat;
+function embassySection(cc = hereCC()) {
+  const box = el('div'), nat = S.nat;
   const wrap = el('div', {}, el('h3', { textContent: t('embassy') }), box);
   const note = key => el('p', { className: 'mut', textContent: t(key) });
   if (!nat) box.append(note('needNat'));

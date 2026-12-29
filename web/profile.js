@@ -11,6 +11,8 @@ const MILE = 1.609344;
 const kmText = m => S.units === 'imperial' ? `${(m / 1000 / MILE).toFixed(1)} mi` : `${(m / 1000).toFixed(1)} km`;
 const regionName = cc => { try { return new Intl.DisplayNames([li() ? 'en' : 'id'], { type: 'region' }).of(cc); } catch { return cc; } };
 const CC = () => S.city?.cc || 'SG';
+// Negara tempat pengguna berada (dari GPS); info darurat mengikuti ini, bukan kota rencana.
+const hereCC = () => S.hereCC || CC();
 
 // Catat langkah yang benar-benar diselesaikan.
 function record(step, at = Date.now()) {
@@ -52,7 +54,7 @@ const ISO = 'AD AE AL AM AR AT AU AZ BA BD BE BG BH BN BR BY CA CH CL CN CO CY C
 const countries = () => [...new Set([...(S.stamps || []), ...(S.log || []).map(v => v.cc), ...(S.moves || []).map(m => m.trip && m.cc)].filter(Boolean))];
 function showBudget() {
   const amount = el('input', { type: 'text', inputMode: 'decimal', placeholder: t('amount') });
-  const cur = el('input', { type: 'text', value: S.cur || COUNTRY[CC()]?.[0] || 'EUR', placeholder: t('cur'), maxLength: 3 });
+  const cur = el('input', { type: 'text', value: S.cur || COUNTRY[hereCC()]?.[0] || 'EUR', placeholder: t('cur'), maxLength: 3 });
   const note = el('input', { type: 'text', placeholder: t('what') });
   const add = () => {
     const v = parseFloat(String(amount.value).replace(',', '.'));
@@ -89,13 +91,14 @@ function transitHours(cc) {
     ...(rows || []).map(([name, hours]) => el('div', { className: 'line' }, el('span', { textContent: tx(name) }), el('b', { textContent: tx(hours) }))),
     el('p', { className: 'mut', textContent: tx(HOURS_NOTE[cc] || ['Berbeda per kota dan jalur. Saat menyusun rute, app mengecek jadwal di jam itu dan tidak menyarankan transum yang sudah tutup.', 'Varies by city and line. When planning, the app checks the timetable for that time and will not suggest closed services.']) })];
 }
-function showInfo() {
-  const i = COUNTRY[CC()];
-  sheetBox(`${t('info')}: ${regionName(CC())}`, back(),
+function showInfo(cc = hereCC()) {
+  const i = COUNTRY[cc], other = [hereCC(), CC()].find(x => x !== cc);
+  sheetBox(`${t('info')}: ${regionName(cc)}`, back(),
+    other ? btn(`${t('info')}: ${regionName(other)}`, () => showInfo(other), { className: 'swap' }) : '',
     el('div', { className: 'line' }, el('span', { textContent: t('sos') }), ...(i?.[3] || '112').split(' / ').map(n => el('a', { className: 'call', href: `tel:${n}`, textContent: n }))),
     ...(i ? ['money', 'plug', 'volt'].map((k, n) => el('div', { className: 'line' }, el('span', { textContent: t(k) }), el('b', { textContent: i[n] }))) : []),
-    embassySection(),
-    ...transitHours(CC()),
+    embassySection(cc),
+    ...transitHours(cc),
     btn(t('ride'), () => showRide(), { className: 'pri wide' }),
     el('p', { className: 'mut', textContent: t('entry') }));
 }

@@ -6,7 +6,7 @@ Object.assign(TEXT, {
   general: ['Umum', 'General'], halal: ['Halal', 'Halal'], autoFill: ['Itinerary-nya', 'Your itinerary'], fillAuto: ['Buatkan otomatis', 'Make it for me'], fillOwn: ['Tulis sendiri', 'Write my own'],
   autoNote: ['Diisi tempat populer yang muat di jam hari itu dan saling berdekatan.', 'Filled with popular places that fit that day’s hours and sit close together.'],
   dayStart: ['Mulai', 'Start'], dayEnd: ['Selesai (opsional)', 'End (optional)'], endsOn: ['Berakhir', 'Ends'], ownNote: ['Cari tempatnya, atau ketik sendiri satu per baris. Hari boleh dikosongkan dulu.', 'Search for places, or type them one per line. A day can stay empty for now.'], searchPh: ['Cari tempat', 'Search a place'],
-  ownPh: ['Gardens by the Bay\nChinatown\nHaji Lane', 'Gardens by the Bay\nChinatown\nHaji Lane'], lookingUp: ['Mencari tempatmu', 'Looking up your places'], notAdded: ['Tidak ketemu, tambahkan manual', 'Not found, add these yourself'], startDate: ['Mulai tanggal', 'Start date'], go2: ['Susun', 'Build'], skipNow: ['Nanti saja', 'Not now'], planTitle: ['Atur trip', 'Trip plan'], already: ['Sudah ada jadwal', 'Already planned'], alreadyNote: ['Tanggal lain akan ditambahkan, jadwal lama tetap ada.', 'Other dates are added and your current plan stays.'],
+  ownPh: ['Gardens by the Bay\nChinatown\nHaji Lane', 'Gardens by the Bay\nChinatown\nHaji Lane'], lookingUp: ['Mencari tempatmu', 'Looking up your places'], notAdded: ['Tidak ketemu, tambahkan manual', 'Not found, add these yourself'], startDate: ['Mulai tanggal', 'Start date'], go2: ['Susun', 'Build'], skipNow: ['Nanti saja', 'Not now'], planTitle: ['Atur trip', 'Trip plan'], youAreIn: ['Kamu sekarang di', 'You are now in'], planStill: ['Rencanamu masih untuk', 'Your plan is still for'], switchTo: ['Pindah ke', 'Switch to'], already: ['Sudah ada jadwal', 'Already planned'], alreadyNote: ['Tanggal lain akan ditambahkan, jadwal lama tetap ada.', 'Other dates are added and your current plan stays.'],
   dayTaken: ['Sudah ada jadwal di', 'You already have a plan on'], dayTakenAsk: ['Ganti? Ketuk sekali lagi.', 'Replace it? Tap again.'],
   replaceTrip: ['Daftar tempat dan jadwal sekarang akan diganti. Ketuk sekali lagi.', 'Your current places and schedule will be replaced. Tap again.'], day: ['Hari', 'Day'], noCity: ['Kota tidak ditemukan', 'City not found'],
   netFail: ['Tidak bisa mengambil data. Cek koneksi lalu coba lagi.', 'Could not fetch data. Check your connection and try again.'], findMeal: ['Cari', 'Find'], near2: ['dekat', 'near'], noFood: ['Belum ketemu di sekitar situ.', 'Nothing found around there.'],
@@ -280,9 +280,35 @@ async function finishSetup() {
   render();
 }
 
+// Sudah di negara lain, tapi rencananya masih untuk kota lama.
+function awayCard() {
+  const to = S.hereCity;
+  if (!to || typeof regionName !== 'function' || S.hereCC === CC()) return null;
+  return el('div', { className: 'card away' }, el('p', { textContent: `${t('youAreIn')} ${regionName(to.cc)}. ${t('planStill')} ${S.city ? S.city.name : 'Singapore'}.` }),
+    btn(`${t('switchTo')} ${to.name}`, switchHere, { className: 'pri wide' }));
+}
+async function switchHere() {
+  const to = S.hereCity;
+  loading(t('loadPlace'));
+  let city = null;
+  try { if (to.cc !== 'SG') city = { ...to, tz: await cityZone(to) }; } catch { loading(null); return msg(t('netFail')); }
+  loading(null);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: city?.tz || 'Asia/Singapore' });
+  // Masih ada jadwal hari ini atau nanti: lewat perencana, supaya ada peringatan sebelum diganti.
+  if (S.running || plannedDays().some(d => d.date >= today)) {
+    onboarding();
+    Object.assign(setup, { city, label: city ? `${city.name}, ${city.cc}` : 'Singapore' });
+    return drawSetup();
+  }
+  S.city = city; S.hotel = null; delete S.trip; delete S.backup; delete S.here;
+  S.places = []; S.steps = []; S.index = 0;
+  Live.clear(); applyModeNames(); save(); render();
+}
 function dayBar() {
   const n = S.trip?.days.length || 1;
-  $('days').replaceChildren(typeof showInfo === 'function' ? el('button', { type: 'button', className: 'sos', onclick: () => showInfo() }, icon('phone'), `${t('emergency')} ${COUNTRY[CC()]?.[3] || '112'} · ${t('countryInfo')} ${S.city ? S.city.name : 'Singapore'}`) : '');
+  $('days').replaceChildren(typeof showInfo === 'function' ? el('button', { type: 'button', className: 'sos', onclick: () => showInfo() }, icon('phone'), `${t('emergency')} ${COUNTRY[hereCC()]?.[3] || '112'} · ${t('countryInfo')} ${hereCC() !== CC() ? regionName(hereCC()) : S.city ? S.city.name : 'Singapore'}`) : '');
+  const away = awayCard();
+  if (away) $('days').append(away);
   // Pilihan hari punya baris sendiri, lengkap dengan tanggalnya.
   const tabs = $('daytabs');
   // Baru muncul kalau sudah ada tempat di salah satu hari.

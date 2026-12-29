@@ -209,7 +209,11 @@ async function nameArea(here) {
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=en&lat=${here.lat.toFixed(4)}&lon=${here.lon.toFixed(4)}`);
     const a = (await r.json()).address || {};
     areaName = [a.road || a.pedestrian || a.neighbourhood || a.suburb, a.country].filter(Boolean).join(', ');
-    areaFrom = here; weatherBar();
+    areaFrom = here;
+    const cc = String(a.country_code || '').toUpperCase();
+    if (!cc) return weatherBar();
+    S.hereCC = cc; S.hereCity = { name: a.city || a.town || a.county || a.state || a.country, lat: here.lat, lon: here.lon, cc };
+    save(); render(); weatherBar();
   } catch (e) { /* pakai stasiun terdekat */ }
 }
 function locate(force) {
